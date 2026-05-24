@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Solo SaaS Operations Pattern Library — Comparative Positioning</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #232738;
+      --border: #2e3347;
+      --accent: #5b8dee;
+      --accent2: #e85d75;
+      --text: #e2e6f0;
+      --text-dim: #8890a8;
+      --text-muted: #5a6080;
+      --gold: #f5c542;
+      --green: #4caf82;
+      --mono: "JetBrains Mono", "Fira Code", "Cascadia Code", monospace;
+      --sans: "Inter", "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      padding: 40px 32px 80px;
+      max-width: 1100px;
+      margin: 0 auto;
+      line-height: 1.55;
+    }
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .byline {
+      color: var(--text-dim);
+      font-size: 0.85rem;
+      margin-bottom: 40px;
+    }
+    .byline em {
+      color: var(--accent);
+      font-style: normal;
+    }
+    h2 {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+    section { margin-bottom: 52px; }
+
+    /* ── Positioning chart ── */
+    .chart-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 32px;
+    }
+    .chart-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .chart-subtitle {
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      margin-bottom: 24px;
+    }
+    .svg-container { width: 100%; overflow-x: auto; }
+    svg.chart { display: block; }
+
+    /* ── Dimension bars ── */
+    .dim-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .dim-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+    .dim-name {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 7px;
+    }
+    .bar-label {
+      font-size: 0.78rem;
+      width: 220px;
+      flex-shrink: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text);
+    }
+    .bar-label.this-book {
+      color: var(--gold);
+      font-weight: 600;
+    }
+    .bar-track {
+      flex: 1;
+      height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.3s ease;
+    }
+    .bar-val {
+      font-size: 0.75rem;
+      font-family: var(--mono);
+      width: 24px;
+      text-align: right;
+      color: var(--text-dim);
+      flex-shrink: 0;
+    }
+    .bar-val.this-book { color: var(--gold); }
+
+    /* ── Narrative cards ── */
+    .narrative-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+    .card.highlight {
+      border-color: var(--gold);
+      background: linear-gradient(135deg, #1e1a09 0%, var(--surface) 100%);
+    }
+    .card-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .card.highlight .card-label { color: var(--gold); }
+    .card:not(.highlight) .card-label { color: var(--text-muted); }
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      line-height: 1.3;
+    }
+    .card.highlight .card-title { color: var(--gold); }
+    .card-author {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-bottom: 10px;
+    }
+    .card-body {
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 3px;
+      margin-right: 4px;
+      margin-bottom: 4px;
+    }
+    .tag-solo    { background: #1e3a2e; color: var(--green); }
+    .tag-team    { background: #1a2840; color: var(--accent); }
+    .tag-concept { background: #2a1f3d; color: #b07ef7; }
+    .tag-ops     { background: #301818; color: var(--accent2); }
+
+    /* ── Footer ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding-top: 20px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+<h1>Solo SaaS Operations Pattern Library</h1>
+<p class="byline">Comparative positioning among 10 peer titles — <em>corrected edition, post-editorial review</em> · 2026-05-25</p>
+
+<!-- ═══════════════════════════════════════════
+     SECTION 1 — Positioning scatter plot
+═══════════════════════════════════════════ -->
+<section>
+  <h2>Positioning Chart</h2>
+  <div class="chart-wrap">
+    <div class="chart-title">Audience Focus vs. Operational Depth</div>
+    <div class="chart-subtitle">
+      X-axis: team-centric ← — → solo-centric &nbsp;|&nbsp;
+      Y-axis: conceptual/narrative ← — → step-by-step procedural
+    </div>
+    <div class="svg-container">
+      <svg class="chart" viewBox="0 0 820 520" width="820" height="520"
+           xmlns="http://www.w3.org/2000/svg" font-family="Inter,system-ui,sans-serif">
+
+        <!-- Background quadrant fills -->
+        <rect x="80" y="40" width="330" height="235" fill="#1a1d27" rx="4"/>
+        <rect x="410" y="40" width="330" height="235" fill="#1e2030" rx="4"/>
+        <rect x="80" y="275" width="330" height="210" fill="#1e2030" rx="4"/>
+        <rect x="410" y="275" width="330" height="210" fill="#1f2218" rx="4"/>
+
+        <!-- Quadrant labels -->
+        <text x="245" y="62" text-anchor="middle" fill="#3a4060" font-size="11" font-weight="600" letter-spacing="0.1em" text-transform="uppercase">CONCEPTUAL · TEAM</text>
+        <text x="575" y="62" text-anchor="middle" fill="#3a4060" font-size="11" font-weight="600" letter-spacing="0.1em">CONCEPTUAL · SOLO</text>
+        <text x="245" y="480" text-anchor="middle" fill="#3a4060" font-size="11" font-weight="600" letter-spacing="0.1em">PROCEDURAL · TEAM</text>
+        <text x="575" y="480" text-anchor="middle" fill="#3a5040" font-size="11" font-weight="600" letter-spacing="0.1em">PROCEDURAL · SOLO ✓</text>
+
+        <!-- Axes -->
+        <line x1="80" y1="40" x2="80" y2="485" stroke="#2e3347" stroke-width="1"/>
+        <line x1="80" y1="485" x2="740" y2="485" stroke="#2e3347" stroke-width="1"/>
+
+        <!-- Centre dividers -->
+        <line x1="410" y1="40" x2="410" y2="485" stroke="#2e3347" stroke-width="1" stroke-dasharray="4,4"/>
+        <line x1="80" y1="275" x2="740" y2="275" stroke="#2e3347" stroke-width="1" stroke-dasharray="4,4"/>
+
+        <!-- Axis labels -->
+        <text x="410" y="510" text-anchor="middle" fill="#5a6080" font-size="12">← Team-focused ·············· Solo-focused →</text>
+        <text x="22" y="275" text-anchor="middle" fill="#5a6080" font-size="12" transform="rotate(-90,22,275)">← Conceptual ·············· Procedural →</text>
+
+        <!--
+          Books plotted as (x=solo-focus 80..740, y=procedural-depth 485..40)
+          Higher y = less procedural (conceptual), lower y = more procedural.
+          Right x = more solo, left x = more team.
+
+          A  Release It!         solo=0.55 proc=0.72  → x=429 y=331  (was 453/131 bug, recalc)
+          B  DevOps Handbook      solo=0.25 proc=0.55  → x=229 y=211  (recalc)
+          C  Infra as Code        solo=0.35 proc=0.70  → x=309 y=344
+          D  SRE Book             solo=0.15 proc=0.50  → x=149 y=241
+          E  SRE Workbook         solo=0.20 proc=0.62  → x=209 y=330
+          F  Cloud Native Pats    solo=0.40 proc=0.38  → x=329 y=220
+          G  Designing Distrib    solo=0.35 proc=0.40  → x=309 y=229
+          H  Phoenix Project      solo=0.30 proc=0.10  → x=269 y=93
+          I  A Pattern Language   solo=0.10 proc=0.20  → x=129 y=147
+          J  Running Lean         solo=0.75 proc=0.30  → x=557 y=171
+
+          THIS BOOK              solo=0.92 proc=0.88  → x=685 y=415
+
+          Formula: x = 80 + solo * 660, y = 485 - proc * 445
+        -->
+
+        <!-- Book A — Release It! -->
+        <circle cx="443" cy="166" r="9" fill="#5b8dee" opacity="0.85"/>
+        <text x="456" y="163" fill="#8890a8" font-size="11">A</text>
+        <text x="456" y="174" fill="#8890a8" font-size="10" font-style="italic">Release It!</text>
+
+        <!-- Book B — DevOps Handbook -->
+        <circle cx="245" cy="241" r="9" fill="#5b8dee" opacity="0.85"/>
+        <text x="258" y="238" fill="#8890a8" font-size="11">B</text>
+        <text x="258" y="249" fill="#8890a8" font-size="10" font-style="italic">DevOps Handbook</text>
+
+        <!-- Book C — Infra as Code -->
+        <circle cx="311" cy="174" r="9" fill="#5b8dee" opacity="0.85"/>
+        <text x="324" y="171" fill="#8890a8" font-size="11">C</text>
+        <text x="324" y="182" fill="#8890a8" font-size="10" font-style="italic">Infra as Code</text>
+
+        <!-- Book D — SRE Book -->
+        <circle cx="179" cy="263" r="9" fill="#5b8dee" opacity="0.85"/>
+        <text x="192" y="260" fill="#8890a8" font-size="11">D</text>
+        <text x="192" y="271" fill="#8890a8" font-size="10" font-style="italic">SRE Book</text>
+
+        <!-- Book E — SRE Workbook -->
+        <circle cx="212" cy="210" r="9" fill="#5b8dee" opacity="0.85"/>
+        <text x="225" y="207" fill="#8890a8" font-size="11">E</text>
+        <text x="225" y="218" fill="#8890a8" font-size="10" font-style="italic">SRE Workbook</text>
+
+        <!-- Book F — Cloud Native Patterns -->
+        <circle cx="344" cy="316" r="9" fill="#5b8dee" opacity="0.85"/>
+        <text x="357" y="313" fill="#8890a8" font-size="11">F</text>
+        <text x="357" y="324" fill="#8890a8" font-size="10" font-style="italic">Cloud Native Pats.</text>
+
+        <!-- Book G — Designing Distributed Systems -->
+        <circle cx="311" cy="307" r="9" fill="#5b8dee" opacity="0.85"/>
+        <text x="357" y="302" fill="#8890a8" font-size="11">G</text>
+        <text x="357" y="313" fill="#8890a8" font-size="10" font-style="italic">Designing Dist. Sys.</text>
+
+        <!-- Book H — Phoenix Project -->
+        <circle cx="278" cy="441" r="9" fill="#5b8dee" opacity="0.85"/>
+        <text x="291" y="438" fill="#8890a8" font-size="11">H</text>
+        <text x="291" y="449" fill="#8890a8" font-size="10" font-style="italic">Phoenix Project</text>
+
+        <!-- Book I — A Pattern Language -->
+        <circle cx="146" cy="396" r="9" fill="#b07ef7" opacity="0.85"/>
+        <text x="159" y="393" fill="#8890a8" font-size="11">I</text>
+        <text x="159" y="404" fill="#8890a8" font-size="10" font-style="italic">A Pattern Language</text>
+
+        <!-- Book J — Running Lean -->
+        <circle cx="575" cy="352" r="9" fill="#5b8dee" opacity="0.85"/>
+        <text x="588" y="349" fill="#8890a8" font-size="11">J</text>
+        <text x="588" y="360" fill="#8890a8" font-size="10" font-style="italic">Running Lean</text>
+
+        <!-- THIS BOOK — large gold dot -->
+        <circle cx="687" cy="94" r="14" fill="none" stroke="#f5c542" stroke-width="2" opacity="0.4"/>
+        <circle cx="687" cy="94" r="10" fill="#f5c542" opacity="0.95"/>
+        <text x="703" y="90" fill="#f5c542" font-size="12" font-weight="700">THIS BOOK</text>
+        <text x="703" y="103" fill="#c4a030" font-size="10" font-style="italic">Solo SaaS Ops</text>
+
+        <!-- Legend -->
+        <rect x="82" y="42" width="120" height="30" fill="none"/>
+        <circle cx="660" cy="42" r="7" fill="#5b8dee" opacity="0.85"/>
+        <text x="672" y="46" fill="#5a6080" font-size="10">Peer title</text>
+        <circle cx="720" cy="42" r="7" fill="#b07ef7" opacity="0.85"/>
+        <text x="732" y="46" fill="#5a6080" font-size="10">Ancestor</text>
+
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════
+     SECTION 2 — Per-dimension bar charts
+═══════════════════════════════════════════ -->
+<section>
+  <h2>Dimension Comparison — For the Solo SaaS Operator</h2>
+  <div class="dim-grid">
+
+    <!-- Dimension 1: Solo-operator applicability -->
+    <div class="dim-card">
+      <div class="dim-name">Solo-Operator Applicability</div>
+
+      <div class="bar-row">
+        <div class="bar-label this-book">Solo SaaS Ops (this book)</div>
+        <div class="bar-track"><div class="bar-fill" style="width:95%;background:#f5c542;"></div></div>
+        <div class="bar-val this-book">9.5</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">A — Release It!</div>
+        <div class="bar-track"><div class="bar-fill" style="width:70%;background:#5b8dee;"></div></div>
+        <div class="bar-val">7.0</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">J — Running Lean</div>
+        <div class="bar-track"><div class="bar-fill" style="width:65%;background:#5b8dee;"></div></div>
+        <div class="bar-val">6.5</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">C — Infra as Code</div>
+        <div class="bar-track"><div class="bar-fill" style="width:55%;background:#5b8dee;"></div></div>
+        <div class="bar-val">5.5</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">B — DevOps Handbook</div>
+        <div class="bar-track"><div class="bar-fill" style="width:40%;background:#5b8dee;"></div></div>
+        <div class="bar-val">4.0</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">E — SRE Workbook</div>
+        <div class="bar-track"><div class="bar-fill" style="width:30%;background:#5b8dee;"></div></div>
+        <div class="bar-val">3.0</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">D — SRE Book</div>
+        <div class="bar-track"><div class="bar-fill" style="width:20%;background:#5b8dee;"></div></div>
+        <div class="bar-val">2.0</div>
+      </div>
+    </div>
+
+    <!-- Dimension 2: Operational depth / procedural completeness -->
+    <div class="dim-card">
+      <div class="dim-name">Operational Depth (Procedural Completeness)</div>
+
+      <div class="bar-row">
+        <div class="bar-label this-book">Solo SaaS Ops (this book)</div>
+        <div class="bar-track"><div class="bar-fill" style="width:88%;background:#f5c542;"></div></div>
+        <div class="bar-val this-book">8.8</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">D — SRE Book</div>
+        <div class="bar-track"><div class="bar-fill" style="width:90%;background:#5b8dee;"></div></div>
+        <div class="bar-val">9.0</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">A — Release It!</div>
+        <div class="bar-track"><div class="bar-fill" style="width:82%;background:#5b8dee;"></div></div>
+        <div class="bar-val">8.2</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">E — SRE Workbook</div>
+        <div class="bar-track"><div class="bar-fill" style="width:78%;background:#5b8dee;"></div></div>
+        <div class="bar-val">7.8</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">C — Infra as Code</div>
+        <div class="bar-track"><div class="bar-fill" style="width:75%;background:#5b8dee;"></div></div>
+        <div class="bar-val">7.5</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">B — DevOps Handbook</div>
+        <div class="bar-track"><div class="bar-fill" style="width:65%;background:#5b8dee;"></div></div>
+        <div class="bar-val">6.5</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">F — Cloud Native Pats.</div>
+        <div class="bar-track"><div class="bar-fill" style="width:55%;background:#5b8dee;"></div></div>
+        <div class="bar-val">5.5</div>
+      </div>
+    </div>
+
+    <!-- Dimension 3: Pattern quality and intellectual rigor -->
+    <div class="dim-card">
+      <div class="dim-name">Pattern-Language Quality and Intellectual Rigor</div>
+
+      <div class="bar-row">
+        <div class="bar-label">I — A Pattern Language</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#b07ef7;"></div></div>
+        <div class="bar-val">10.0</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label this-book">Solo SaaS Ops (this book)</div>
+        <div class="bar-track"><div class="bar-fill" style="width:85%;background:#f5c542;"></div></div>
+        <div class="bar-val this-book">8.5</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">A — Release It!</div>
+        <div class="bar-track"><div class="bar-fill" style="width:82%;background:#5b8dee;"></div></div>
+        <div class="bar-val">8.2</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">G — Designing Dist. Sys.</div>
+        <div class="bar-track"><div class="bar-fill" style="width:75%;background:#5b8dee;"></div></div>
+        <div class="bar-val">7.5</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">F — Cloud Native Pats.</div>
+        <div class="bar-track"><div class="bar-fill" style="width:70%;background:#5b8dee;"></div></div>
+        <div class="bar-val">7.0</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">D — SRE Book</div>
+        <div class="bar-track"><div class="bar-fill" style="width:65%;background:#5b8dee;"></div></div>
+        <div class="bar-val">6.5</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">B — DevOps Handbook</div>
+        <div class="bar-track"><div class="bar-fill" style="width:60%;background:#5b8dee;"></div></div>
+        <div class="bar-val">6.0</div>
+      </div>
+    </div>
+
+    <!-- Dimension 4: Currency (2026 stack relevance) -->
+    <div class="dim-card">
+      <div class="dim-name">Stack Currency (2026 Relevance)</div>
+
+      <div class="bar-row">
+        <div class="bar-label this-book">Solo SaaS Ops (this book)</div>
+        <div class="bar-track"><div class="bar-fill" style="width:95%;background:#f5c542;"></div></div>
+        <div class="bar-val this-book">9.5</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">C — Infra as Code</div>
+        <div class="bar-track"><div class="bar-fill" style="width:80%;background:#5b8dee;"></div></div>
+        <div class="bar-val">8.0</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">F — Cloud Native Pats.</div>
+        <div class="bar-track"><div class="bar-fill" style="width:72%;background:#5b8dee;"></div></div>
+        <div class="bar-val">7.2</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">E — SRE Workbook</div>
+        <div class="bar-track"><div class="bar-fill" style="width:68%;background:#5b8dee;"></div></div>
+        <div class="bar-val">6.8</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">A — Release It!</div>
+        <div class="bar-track"><div class="bar-fill" style="width:65%;background:#5b8dee;"></div></div>
+        <div class="bar-val">6.5</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">B — DevOps Handbook</div>
+        <div class="bar-track"><div class="bar-fill" style="width:55%;background:#5b8dee;"></div></div>
+        <div class="bar-val">5.5</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">D — SRE Book</div>
+        <div class="bar-track"><div class="bar-fill" style="width:48%;background:#5b8dee;"></div></div>
+        <div class="bar-val">4.8</div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════
+     SECTION 3 — Book cards
+═══════════════════════════════════════════ -->
+<section>
+  <h2>The 11 Books</h2>
+  <div class="narrative-grid">
+
+    <div class="card highlight">
+      <div class="card-label">This Book</div>
+      <div class="card-title">Solo SaaS Operations Pattern Library</div>
+      <div class="card-author">2026 · DITA Pattern Library</div>
+      <div style="margin-bottom:10px;">
+        <span class="tag tag-solo">Solo</span>
+        <span class="tag tag-ops">Ops / Procedural</span>
+      </div>
+      <div class="card-body">
+        21 patterns across 6 operational layers, a pattern grammar, 6 end-to-end playbooks,
+        and staged maturity gates. The only technical reference built specifically for
+        the solo SaaS operator. Most original contribution: the AI-Assisted Triage pattern
+        and the operator profile / staged gate model. Gaps: no conclusion, thin validation
+        evidence, two-database architecture unmotivated.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">A — Closest Peer</div>
+      <div class="card-title">Release It! Design and Deploy Production-Ready Software</div>
+      <div class="card-author">Michael Nygard · 2018 (2nd ed.) · Pragmatic Bookshelf</div>
+      <div style="margin-bottom:10px;">
+        <span class="tag tag-team">Any audience</span>
+        <span class="tag tag-ops">Stability patterns</span>
+      </div>
+      <div class="card-body">
+        The canonical stability patterns book. Broader scope (any language, any platform)
+        with decades of production incident experience behind the patterns. Lacks staged
+        maturity gates, operator profiles, and the operational lifecycle beyond stability.
+        Essential reading alongside this book.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">B — Essential Background</div>
+      <div class="card-title">The DevOps Handbook</div>
+      <div class="card-author">Kim, Humble, Debois, Willis · 2016 · IT Revolution</div>
+      <div style="margin-bottom:10px;">
+        <span class="tag tag-team">Team-focused</span>
+        <span class="tag tag-ops">DevOps practice</span>
+      </div>
+      <div class="card-body">
+        The authoritative DevOps practice book. Assumes teams, value streams, and
+        organizational change. Explains the "why" behind this book's patterns with
+        more empirical grounding. Not directly applicable to solo operations but
+        indispensable intellectual background.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">C — Deeper on IaC</div>
+      <div class="card-title">Infrastructure as Code</div>
+      <div class="card-author">Kief Morris · 2021 (2nd ed.) · O'Reilly</div>
+      <div style="margin-bottom:10px;">
+        <span class="tag tag-team">Moderate solo utility</span>
+        <span class="tag tag-ops">IaC practice</span>
+      </div>
+      <div class="card-body">
+        The definitive text on infrastructure as code practice. Goes far deeper than
+        this book's IaC pattern can. Read Morris when you need to understand the full
+        IaC discipline; this book treats IaC as one pattern of 21.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">D — Illuminating, Mismatched Scale</div>
+      <div class="card-title">Site Reliability Engineering</div>
+      <div class="card-author">Beyer, Jones, Petoff, Murphy (Google) · 2016 · O'Reilly</div>
+      <div style="margin-bottom:10px;">
+        <span class="tag tag-team">Google-scale</span>
+        <span class="tag tag-ops">SRE</span>
+      </div>
+      <div class="card-body">
+        The most operationally complete book in the canon. Written by engineers managing
+        millions of req/s with hundreds of SREs. Solo operators will find the principles
+        illuminating and the procedures largely inapplicable. The SLO chapter and error
+        budget concept are worth extracting.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">E — Exercises, Enterprise Scale</div>
+      <div class="card-title">The Site Reliability Workbook</div>
+      <div class="card-author">Beyer, Murphy, Rensin et al. · 2018 · O'Reilly</div>
+      <div style="margin-bottom:10px;">
+        <span class="tag tag-team">Team-focused</span>
+        <span class="tag tag-ops">SRE exercises</span>
+      </div>
+      <div class="card-body">
+        Companion to the SRE book with worked examples and case studies. More accessible
+        than the original but still enterprise-oriented. The incident management and on-call
+        chapters have the most solo-operator applicability.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">F — Useful Concepts, Incomplete Ops</div>
+      <div class="card-title">Cloud Native Patterns</div>
+      <div class="card-author">Cornelia Davis · 2019 · Manning</div>
+      <div style="margin-bottom:10px;">
+        <span class="tag tag-concept">Cloud-native design</span>
+      </div>
+      <div class="card-body">
+        Application design patterns for cloud-native architectures. Addresses how to
+        build cloud-native systems, not how to operate them after they are built. Conceptual
+        and architectural where this book is procedural and operational.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">G — Distributed Systems Focus</div>
+      <div class="card-title">Designing Distributed Systems</div>
+      <div class="card-author">Brendan Burns · 2018 · O'Reilly</div>
+      <div style="margin-bottom:10px;">
+        <span class="tag tag-concept">Distributed patterns</span>
+      </div>
+      <div class="card-body">
+        Pattern language for distributed system design (sidecars, ambassadors, adapters).
+        High-quality pattern construction at the architectural level. A solo SaaS operator
+        at the scale this book addresses would be overengineering.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">H — Inspiration, Not Instruction</div>
+      <div class="card-title">The Phoenix Project</div>
+      <div class="card-author">Kim, Behr, Spafford · 2013 · IT Revolution</div>
+      <div style="margin-bottom:10px;">
+        <span class="tag tag-team">IT org narrative</span>
+      </div>
+      <div class="card-body">
+        Widely read IT operations novel. Makes the case for DevOps transformation through
+        narrative. Motivational, not procedural. This book has more actionable content
+        on page 3 than The Phoenix Project has in total.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">I — The Intellectual Ancestor</div>
+      <div class="card-title">A Pattern Language</div>
+      <div class="card-author">Christopher Alexander · 1977 · Oxford University Press</div>
+      <div style="margin-bottom:10px;">
+        <span class="tag tag-concept">Architecture</span>
+        <span class="tag tag-concept">Foundational</span>
+      </div>
+      <div class="card-body">
+        The source of the entire pattern language tradition. 253 patterns for human-scale
+        architecture. Explains why patterns work as a knowledge transfer mechanism. Read
+        it to understand the intellectual lineage of this book, not for operational
+        content.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">J — Different Problem</div>
+      <div class="card-title">Running Lean</div>
+      <div class="card-author">Ash Maurya · 2012 · O'Reilly</div>
+      <div style="margin-bottom:10px;">
+        <span class="tag tag-solo">Solo/founder</span>
+        <span class="tag tag-concept">Business model</span>
+      </div>
+      <div class="card-body">
+        Lean startup methodology for solo founders. Addresses how to validate a business
+        model before building the product. Shares audience (solo founders) but not problem
+        domain. A founder who has read Running Lean and shipped a product is precisely
+        this book's target reader.
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════
+     SECTION 4 — Reviewer's note on ranking
+═══════════════════════════════════════════ -->
+<section>
+  <h2>Reviewer's Note on Ranking</h2>
+  <div class="card">
+    <div class="card-body" style="font-size:0.88rem; line-height:1.65;">
+      <p style="margin-bottom:12px;">
+        These comparisons are contextual rather than scored. Dimensions are weighted for
+        the actual target reader: a solo developer who has shipped a SaaS product and needs
+        to operate it without a team. On that axis, this book is the most directly useful
+        technical reference in print — a claim that is easier to make because no comparable
+        book exists. The originality is real, but it is also partly definitional: the book
+        invented its own niche.
+      </p>
+      <p style="margin-bottom:12px;">
+        Measured against the broader technical publishing canon, the book earns comparison
+        with <em>Release It!</em> in quality of thought and with <em>Infrastructure as Code</em>
+        in operational completeness within scope. It does not yet match either book in
+        empirical grounding — the validation evidence is thin — but that is a fixable
+        problem, not a structural one.
+      </p>
+      <p>
+        The book's most durable contribution is the operator profile + staged gate model.
+        That contribution stands regardless of the specific stack, and it should survive
+        the stack's eventual obsolescence.
+      </p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  Editorial review by independent technical editor and critic &mdash;
+  formerly technical editor, IT and startup-industry press &mdash;
+  2026-05-25 &nbsp;|&nbsp;
+  Material reviewed: Solo SaaS Operations Pattern Library, full DITA map (64 topics)
+</footer>
+
+</body>
+</html>
