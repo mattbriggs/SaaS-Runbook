@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE troubleshooting PUBLIC "-//OASIS//DTD DITA Troubleshooting//EN" "troubleshooting.dtd">
+<troubleshooting id="ts-dns-domain-failure" outputclass="troubleshooting">
+  <title>DNS and Domain Failure</title>
+  <shortdesc>Diagnose and resolve DNS resolution failures, domain expiry, SSL certificate
+    errors, and Cloudflare configuration issues that prevent customers from reaching
+    the application.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="procedure"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-24"/></critdates>
+  </prolog>
+
+  <troublebody>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Domain Not Resolving (NXDOMAIN or No Response)</title>
+      <p>Customers report the site is unreachable. <codeph>dig api.example.com</codeph>
+        returns NXDOMAIN or no answer section. The Datadog Synthetics uptime check
+        is failing with a DNS resolution error.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>Most common causes: (1) the domain registration has expired; (2) the DNS
+          records were accidentally deleted in Cloudflare; (3) Cloudflare nameservers
+          are no longer authoritative (the registrar nameserver settings were changed);
+          (4) a Cloudflare zone was accidentally deleted or transferred.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Check the domain registration status at your registrar:</cmd>
+            <info>
+              <codeblock xml:space="preserve">whois $DNS_ZONE | grep -E "(Expir|Status|Name Server)"
+# Expected: Expiration date in the future, Status: ok, Name Servers: Cloudflare</codeblock>
+              If the domain is expired, renew it immediately through the registrar.
+              DNS propagation after renewal takes 1–48 hours.</info>
+          </step>
+          <step>
+            <cmd>Verify Cloudflare is still the authoritative nameserver:</cmd>
+            <info>
+              <codeblock xml:space="preserve">dig NS $DNS_ZONE +short
+# Expected output: something like ns1.cloudflare.com, ns2.cloudflare.com
+# Actual Cloudflare NS names are shown in: Cloudflare Dashboard → DNS → Nameservers</codeblock>
+              If the NS records do not point to Cloudflare, the registrar nameserver
+              settings were changed. Update them to Cloudflare's assigned nameservers.</info>
+          </step>
+          <step>
+            <cmd>Check whether the DNS records exist in Cloudflare:</cmd>
+            <info>Open Cloudflare Dashboard → your zone → DNS Records. Confirm the A or
+              CNAME record for <codeph>api.example.com</codeph> (and
+              <codeph>app.example.com</codeph>) exists and points to the correct
+              destination. If records are missing, recreate them from the IaC
+              configuration (Terraform) or the environment profile.</info>
+          </step>
+          <step>
+            <cmd>Check Cloudflare zone status:</cmd>
+            <info>In the Cloudflare Dashboard, the zone status must be "Active." A
+              "Pending" status means nameserver propagation is not complete. A
+              "Paused" status means Cloudflare is not proxying traffic. If paused,
+              click "Enable" to resume.</info>
+          </step>
+          <step>
+            <cmd>Test resolution from multiple locations to distinguish a local DNS
+              cache issue from a real outage:</cmd>
+            <info>
+              <codeblock xml:space="preserve"># Test from Cloudflare's resolver
+dig @1.1.1.1 $API_URL +short
+
+# Test from Google's resolver
+dig @8.8.8.8 $API_URL +short</codeblock>
+              If resolution succeeds from external resolvers but not locally, flush the
+              local DNS cache:
+              <codeph>sudo dscacheutil -flushcache &amp;&amp; sudo killall -HUP mDNSResponder</codeph>
+              (macOS) or <codeph>sudo resolvectl flush-caches</codeph> (Linux
+              with systemd-resolved).</info>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>SSL Certificate Error (ERR_CERT_AUTHORITY_INVALID or Expired)</title>
+      <p>Customers see a browser certificate warning. The Datadog Synthetics check
+        is reporting an SSL error. <codeph>curl -I $API_URL</codeph> shows a
+        certificate error.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>For Cloudflare-managed certificates: the certificate provisioning failed,
+          or the domain's SSL/TLS mode is set to "Flexible" when the origin expects
+          "Full" or "Full (Strict)." For certificates managed on the origin (Fly.io,
+          AWS): the certificate has expired or was not renewed before expiry.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Check the certificate expiry date:</cmd>
+            <info>
+              <codeblock xml:space="preserve">echo | openssl s_client -connect $API_URL:443 -servername $DNS_ZONE 2>/dev/null \
+  | openssl x509 -noout -dates
+# Expected: notAfter= is in the future</codeblock>
+            </info>
+          </step>
+          <step>
+            <cmd>If using Cloudflare, check the SSL/TLS settings:</cmd>
+            <info>Cloudflare Dashboard → SSL/TLS → Overview. The mode should be
+              "Full (Strict)" for Fly.io or AWS origins that have valid certificates.
+              "Flexible" causes a mismatch because Cloudflare connects to the origin
+              over HTTP while presenting HTTPS to users — this can cause redirect
+              loops or mixed-content errors.</info>
+          </step>
+          <step>
+            <cmd>For Fly.io-managed certificates, check certificate status:</cmd>
+            <info>
+              <codeblock xml:space="preserve">fly certs list --app $PROD_APP
+fly certs check $DNS_ZONE --app $PROD_APP</codeblock>
+              If the certificate is not issued, run:
+              <codeph>fly certs add $DNS_ZONE --app $PROD_APP</codeph>
+              and wait 5–10 minutes for Let's Encrypt provisioning.</info>
+          </step>
+          <step>
+            <cmd>For Cloudflare edge certificates, check the certificate status:</cmd>
+            <info>Cloudflare Dashboard → SSL/TLS → Edge Certificates. If no certificate
+              is shown or status is "Pending Validation," the domain may not be fully
+              delegated to Cloudflare yet. Wait for nameserver propagation to complete
+              (up to 24 hours) or contact Cloudflare Support.</info>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Cloudflare Proxy Causing 522 or 523 Errors</title>
+      <p>Cloudflare is returning 522 (Connection Timed Out) or 523 (Origin Is
+        Unreachable) errors. The origin (Fly.io, AWS) is running and responding
+        correctly when accessed directly by IP.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>Cloudflare cannot reach the origin on port 443 (or the configured origin
+          port). Common causes: (1) the origin's firewall or security group is blocking
+          Cloudflare's IP ranges; (2) the origin changed its IP address and Cloudflare
+          is connecting to the old IP (relevant for non-CNAMEd DNS records); (3) the
+          origin is running on a port that Cloudflare does not proxy by default.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Verify the origin is reachable directly (bypassing Cloudflare):</cmd>
+            <info>
+              <codeblock xml:space="preserve"># Get the origin IP from the DNS record (with proxy disabled temporarily)
+dig $API_URL +short
+
+# Test connectivity directly to the origin IP
+curl -v --resolve "$DNS_ZONE:443:ORIGIN_IP" https://$DNS_ZONE/health/live</codeblock>
+            </info>
+          </step>
+          <step>
+            <cmd>Check that Cloudflare's IP ranges are allowed in the origin firewall:</cmd>
+            <info>Cloudflare publishes its IP ranges at
+              <codeph>https://www.cloudflare.com/ips/</codeph>. For AWS security groups,
+              add inbound rules for these ranges on port 443. For Fly.io, the platform
+              manages firewall rules — no additional configuration is needed.</info>
+          </step>
+          <step>
+            <cmd>Temporarily disable the Cloudflare proxy (orange cloud → gray cloud) on
+              the DNS record to confirm the origin is reachable:</cmd>
+            <info>Cloudflare Dashboard → DNS Records → click the orange cloud icon to
+              disable proxying. Test the endpoint. If it responds, the issue is in
+              the Cloudflare-to-origin path. Re-enable the proxy after diagnosis.</info>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+  </troublebody>
+
+  <related-links>
+    <link href="../patterns/infrastructure/c-p-infrastructure-as-code.dita">
+      <linktext>Infrastructure as Code</linktext>
+    </link>
+    <link href="../patterns/observability/c-p-external-monitoring-anchor.dita">
+      <linktext>External Monitoring Anchor</linktext>
+    </link>
+    <link href="../playbook/t-pb-incident-response.dita">
+      <linktext>Incident Response Playbook</linktext>
+    </link>
+  </related-links>
+
+</troubleshooting>

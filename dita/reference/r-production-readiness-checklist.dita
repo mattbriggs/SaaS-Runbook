@@ -1,0 +1,319 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
+<reference id="r-production-readiness-checklist" outputclass="fact">
+  <title>Production Readiness Checklist</title>
+  <shortdesc>A go/no-go gate for launching a paid SaaS product. Every item in this checklist
+    links to the pattern or playbook that implements the requirement.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="fact"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-24"/></critdates>
+  </prolog>
+
+  <refbody>
+
+    <section id="how-to-use">
+      <title>How to Use This Checklist</title>
+      <p>Work through every section top to bottom before accepting the first payment.
+        Mark each item <b>Pass</b>, <b>Fail</b>, or <b>Defer with justification</b>.
+        A Fail is a blocker. A Defer must be documented with a date and a reason; do not
+        use Defer to avoid difficult implementation.</p>
+      <p>Run this checklist again whenever the product crosses a maturity gate (see
+        <xref href="../patterns/overview/c-minimum-viable-operations.dita">Minimum Viable
+          Operations</xref>).</p>
+    </section>
+
+    <section id="infrastructure">
+      <title>Section 1: Infrastructure</title>
+      <table>
+        <tgroup cols="3">
+          <colspec colname="c1" colwidth="50*"/>
+          <colspec colname="c2" colwidth="15*"/>
+          <colspec colname="c3" colwidth="35*"/>
+          <thead>
+            <row><entry>Requirement</entry><entry>Status</entry><entry>Pattern / Playbook</entry></row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>All infrastructure components are managed services (no self-hosted databases,
+                no VMs requiring manual patching).</entry>
+              <entry/>
+              <entry><xref href="../patterns/infrastructure/c-p-managed-service-first.dita">Managed
+                Service First</xref></entry>
+            </row>
+            <row>
+              <entry>Application is containerized with a multi-stage Dockerfile. Local Docker
+                Compose mirrors the production topology.</entry>
+              <entry/>
+              <entry><xref href="../patterns/infrastructure/c-p-container-first.dita">Container-First</xref></entry>
+            </row>
+            <row>
+              <entry>Infrastructure is defined in code (Terraform or equivalent). The repository
+                contains all IaC files needed to recreate the production stack.</entry>
+              <entry/>
+              <entry><xref href="../patterns/infrastructure/c-p-infrastructure-as-code.dita">Infrastructure
+                as Code</xref></entry>
+            </row>
+            <row>
+              <entry>All secrets are stored in GitHub Environment secrets. No secret appears
+                in any committed file, log, or environment variable exposed via the
+                application.</entry>
+              <entry/>
+              <entry><xref href="../patterns/infrastructure/c-p-secrets-per-environment.dita">Secrets
+                Per Environment</xref></entry>
+            </row>
+            <row>
+              <entry>AWS/cloud budget alert is configured. An alert fires when the monthly
+                bill exceeds 150% of the expected amount.</entry>
+              <entry/>
+              <entry><xref href="../patterns/infrastructure/c-p-cost-guardrails.dita">Cost
+                Guardrails</xref></entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="cicd">
+      <title>Section 2: CI/CD</title>
+      <table>
+        <tgroup cols="3">
+          <colspec colname="c1" colwidth="50*"/>
+          <colspec colname="c2" colwidth="15*"/>
+          <colspec colname="c3" colwidth="35*"/>
+          <thead>
+            <row><entry>Requirement</entry><entry>Status</entry><entry>Pattern / Playbook</entry></row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Merging to the main branch triggers an automated production deploy.
+                No manual deploy step exists.</entry>
+              <entry/>
+              <entry><xref href="../patterns/cicd/c-p-zero-touch-deployment.dita">Zero-Touch
+                Deployment</xref></entry>
+            </row>
+            <row>
+              <entry>GitHub Environments exist for dev, preview, and production. Each has
+                its own secret set.</entry>
+              <entry/>
+              <entry><xref href="../patterns/cicd/c-p-branch-per-environment.dita">Branch Per
+                Environment</xref></entry>
+            </row>
+            <row>
+              <entry>All database migrations are idempotent. Running migrations twice
+                does not produce errors or data loss.</entry>
+              <entry/>
+              <entry><xref href="../patterns/cicd/c-p-idempotent-migration.dita">Idempotent
+                Migration</xref></entry>
+            </row>
+            <row>
+              <entry>The production deploy workflow includes an automatic rollback step that
+                triggers on deploy failure.</entry>
+              <entry/>
+              <entry><xref href="../playbook/t-pb-production-deployment.dita">Production
+                Deployment Playbook</xref></entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="reliability">
+      <title>Section 3: Reliability</title>
+      <table>
+        <tgroup cols="3">
+          <colspec colname="c1" colwidth="50*"/>
+          <colspec colname="c2" colwidth="15*"/>
+          <colspec colname="c3" colwidth="35*"/>
+          <thead>
+            <row><entry>Requirement</entry><entry>Status</entry><entry>Pattern / Playbook</entry></row>
+          </thead>
+          <tbody>
+            <row>
+              <entry><codeph>/health/ready</codeph> returns 200 only when all database
+                connections are verified. Container restarts automatically when the
+                health check fails three times.</entry>
+              <entry/>
+              <entry><xref href="../patterns/reliability/c-p-health-check-recovery.dita">Health-Check-Driven
+                Recovery</xref></entry>
+            </row>
+            <row>
+              <entry>PostgreSQL backup workflow runs on schedule. The sentinel file timestamp
+                is within the defined RPO.</entry>
+              <entry/>
+              <entry><xref href="../patterns/reliability/c-p-automated-backup-sentinel.dita">Automated
+                Backup Sentinel</xref></entry>
+            </row>
+            <row>
+              <entry>Neo4j backup workflow runs on schedule (if Neo4j is in use with
+                customer-critical data).</entry>
+              <entry/>
+              <entry><xref href="../patterns/reliability/c-p-automated-backup-sentinel.dita">Automated
+                Backup Sentinel</xref></entry>
+            </row>
+            <row>
+              <entry>Backups exist in three copies across at least two cloud providers.
+                S3 cross-region replication is enabled.</entry>
+              <entry/>
+              <entry><xref href="../patterns/reliability/c-p-three-two-one-backup.dita">Three-Two-One
+                Backup</xref></entry>
+            </row>
+            <row>
+              <entry>A restore drill has been completed. The drill result is recorded
+                in <codeph>runbook/restore-drill-log.md</codeph>.</entry>
+              <entry/>
+              <entry><xref href="../playbook/t-pb-backup-restore.dita">Backup and Restore
+                Playbook</xref></entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="observability">
+      <title>Section 4: Observability</title>
+      <table>
+        <tgroup cols="3">
+          <colspec colname="c1" colwidth="50*"/>
+          <colspec colname="c2" colwidth="15*"/>
+          <colspec colname="c3" colwidth="35*"/>
+          <thead>
+            <row><entry>Requirement</entry><entry>Status</entry><entry>Pattern / Playbook</entry></row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>An external uptime monitor checks the health endpoint every 5 minutes
+                from outside the production environment. An alert fires within 5 minutes
+                of a health check failure.</entry>
+              <entry/>
+              <entry><xref href="../patterns/observability/c-p-external-monitoring-anchor.dita">External
+                Monitoring Anchor</xref></entry>
+            </row>
+            <row>
+              <entry>All monitoring alerts (Datadog, Sentry, GitHub Actions, backup) route
+                to a single Slack channel. No alert goes only to email.</entry>
+              <entry/>
+              <entry><xref href="../patterns/observability/c-p-single-channel-alert.dita">Single-Channel
+                Alert Aggregation</xref></entry>
+            </row>
+            <row>
+              <entry>Application logs are structured JSON with <codeph>request_id</codeph>,
+                <codeph>level</codeph>, <codeph>event</codeph>, and <codeph>timestamp</codeph>
+                fields on every log event.</entry>
+              <entry/>
+              <entry><xref href="../patterns/observability/c-p-structured-log-correlation.dita">Structured
+                Log Correlation</xref></entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="incident-readiness">
+      <title>Section 5: Incident Readiness</title>
+      <table>
+        <tgroup cols="3">
+          <colspec colname="c1" colwidth="50*"/>
+          <colspec colname="c2" colwidth="15*"/>
+          <colspec colname="c3" colwidth="35*"/>
+          <thead>
+            <row><entry>Requirement</entry><entry>Status</entry><entry>Pattern / Playbook</entry></row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>The AI triage prompt template is filled with current system context
+                (stack versions, service names, monitoring URLs). It is ready to use
+                without editing during an incident.</entry>
+              <entry/>
+              <entry><xref href="../patterns/incident/c-p-ai-assisted-triage.dita">AI-Assisted
+                Triage</xref></entry>
+            </row>
+            <row>
+              <entry>The GitHub incident issue template exists and the P1/P2/P3 severity
+                definitions are understood.</entry>
+              <entry/>
+              <entry><xref href="../playbook/t-pb-incident-response.dita">Incident Response
+                Playbook</xref></entry>
+            </row>
+            <row>
+              <entry>Customer incident communication templates exist. The operator knows
+                how to update the status page and notify affected customers before an
+                incident occurs.</entry>
+              <entry/>
+              <entry><xref href="../troubleshooting/ts-customer-incident-communication.dita">Customer
+                Incident Communication</xref></entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="integrations">
+      <title>Section 6: Integrations</title>
+      <table>
+        <tgroup cols="3">
+          <colspec colname="c1" colwidth="50*"/>
+          <colspec colname="c2" colwidth="15*"/>
+          <colspec colname="c3" colwidth="35*"/>
+          <thead>
+            <row><entry>Requirement</entry><entry>Status</entry><entry>Pattern / Playbook</entry></row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Every Stripe charge or subscription call includes a deterministic
+                idempotency key. Duplicate payment submissions are handled safely.</entry>
+              <entry/>
+              <entry><xref href="../patterns/integration/c-p-payment-api-idempotency.dita">Payment
+                API Idempotency</xref></entry>
+            </row>
+            <row>
+              <entry>Every webhook endpoint validates the provider signature before
+                processing the event body. Unsigned requests are rejected with 400.</entry>
+              <entry/>
+              <entry><xref href="../patterns/integration/c-p-webhook-signature-verification.dita">Webhook
+                Signature Verification</xref></entry>
+            </row>
+            <row>
+              <entry>Each third-party service uses a separate API key or credential. No
+                key is shared across environments.</entry>
+              <entry/>
+              <entry><xref href="../patterns/integration/c-p-credential-isolation.dita">Credential
+                Isolation</xref></entry>
+            </row>
+            <row>
+              <entry>The credential inventory is complete. All credentials have a defined
+                rotation schedule.</entry>
+              <entry/>
+              <entry><codeph>runbook/credential-inventory.md</codeph></entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="sign-off">
+      <title>Sign-Off</title>
+      <p>Date checklist completed:</p>
+      <p>Operator:</p>
+      <p>Items deferred (list each with justification and resolution date):</p>
+      <p>Date checklist was last re-run:</p>
+    </section>
+
+  </refbody>
+
+  <related-links>
+    <link href="../patterns/overview/c-minimum-viable-operations.dita">
+      <linktext>Minimum Viable Operations</linktext>
+    </link>
+    <link href="../patterns/overview/c-operator-profiles.dita">
+      <linktext>Operator Profiles</linktext>
+    </link>
+    <link href="r-routine-operations-calendar.dita">
+      <linktext>Routine Operations Calendar</linktext>
+    </link>
+  </related-links>
+
+</reference>

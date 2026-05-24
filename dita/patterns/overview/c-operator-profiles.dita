@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
+<concept id="operator-profiles" outputclass="concept">
+  <title>Operator Profiles</title>
+  <shortdesc>Three operator profiles map your current situation to the required and optional
+    pattern set, so you know exactly what to implement now and what to defer.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="concept"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+      <othermeta name="maturity-stage" content="entry"/>
+    </metadata>
+    <critdates><created date="2026-05-24"/></critdates>
+  </prolog>
+
+  <conbody>
+
+    <section id="profile-a">
+      <title>Profile A: Pre-Revenue Solo Founder</title>
+      <p><b>Situation:</b> No paying customers. The product is in development, private beta,
+        or free access. No revenue means no contractual uptime obligations. You have
+        development time, not on-call time.</p>
+      <p><b>Risk profile:</b> Low-to-medium. A failure affects only test users. A data
+        loss event is painful but not legally or financially catastrophic.</p>
+
+      <table>
+        <title>Pattern Requirements — Profile A</title>
+        <tgroup cols="3">
+          <colspec colname="c1" colwidth="35*"/>
+          <colspec colname="c2" colwidth="15*"/>
+          <colspec colname="c3" colwidth="50*"/>
+          <thead>
+            <row><entry>Pattern</entry><entry>Status</entry><entry>Notes</entry></row>
+          </thead>
+          <tbody>
+            <row><entry>Managed Service First</entry><entry>Required</entry>
+              <entry>Eliminates self-managed infrastructure from day one.</entry></row>
+            <row><entry>Container-First</entry><entry>Required</entry>
+              <entry>Ensures prod/dev parity before habits form.</entry></row>
+            <row><entry>Secrets Per Environment</entry><entry>Required</entry>
+              <entry>Prevents accidental production data access during development.</entry></row>
+            <row><entry>Infrastructure as Code</entry><entry>Required</entry>
+              <entry>Effort is low when the stack is small; expensive to add later.</entry></row>
+            <row><entry>Branch Per Environment</entry><entry>Required</entry>
+              <entry>Required prerequisite for Zero-Touch Deployment.</entry></row>
+            <row><entry>Zero-Touch Deployment</entry><entry>Required</entry>
+              <entry>Manual deploy steps break under time pressure.</entry></row>
+            <row><entry>Idempotent Migration</entry><entry>Required</entry>
+              <entry>Required before the first schema-changing deployment.</entry></row>
+            <row><entry>Health-Check-Driven Recovery</entry><entry>Required</entry>
+              <entry>Container restarts are free; missing health checks are not.</entry></row>
+            <row><entry>Automated Backup Sentinel (PostgreSQL)</entry><entry>Required</entry>
+              <entry>Daily backup. Neo4j backup is deferred until paying customers.</entry></row>
+            <row><entry>Three-Two-One Backup</entry><entry>Recommended</entry>
+              <entry>Set up bucket replication early; migrating later is disruptive.</entry></row>
+            <row><entry>External Monitoring Anchor</entry><entry>Recommended</entry>
+              <entry>A free Datadog Synthetics check confirms uptime.</entry></row>
+            <row><entry>Single-Channel Alert Aggregation</entry><entry>Defer</entry>
+              <entry>Defer until alerts are actually firing. Slack channel is trivial to add.</entry></row>
+            <row><entry>Structured Log Correlation</entry><entry>Recommended</entry>
+              <entry>structlog is easier to add at project start than to retrofit.</entry></row>
+            <row><entry>Preview Environment Gate</entry><entry>Defer</entry>
+              <entry>Add when there is a second developer or customer-visible feature risk.</entry></row>
+            <row><entry>AI-Assisted Triage</entry><entry>Recommended</entry>
+              <entry>Fill out the triage template even before an incident occurs.</entry></row>
+            <row><entry>Structured Incident Response</entry><entry>Defer</entry>
+              <entry>Formalize when paid customers create an obligation to respond.</entry></row>
+            <row><entry>Post-Incident Runbook Update</entry><entry>Defer</entry>
+              <entry>Implement alongside Structured Incident Response.</entry></row>
+            <row><entry>Payment API Idempotency</entry><entry>Required if Stripe active</entry>
+              <entry>Non-negotiable if accepting payments in any environment.</entry></row>
+            <row><entry>Webhook Signature Verification</entry><entry>Required if webhooks active</entry>
+              <entry>Non-negotiable as soon as a webhook endpoint exists.</entry></row>
+            <row><entry>Credential Isolation</entry><entry>Required</entry>
+              <entry>Separate API keys per environment from day one.</entry></row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="profile-b">
+      <title>Profile B: Paid Customers Under 100</title>
+      <p><b>Situation:</b> Revenue exists. Customers are paying and have an implicit or
+        explicit expectation of uptime. An outage costs you money and reputation. A data
+        loss event could trigger chargebacks or refund requests.</p>
+      <p><b>Risk profile:</b> Medium-to-high. Failures are visible and financially
+        consequential. You need to detect failures within minutes and restore within hours.</p>
+
+      <table>
+        <title>Pattern Requirements — Profile B</title>
+        <tgroup cols="3">
+          <colspec colname="c1" colwidth="35*"/>
+          <colspec colname="c2" colwidth="15*"/>
+          <colspec colname="c3" colwidth="50*"/>
+          <thead>
+            <row><entry>Pattern</entry><entry>Status</entry><entry>Notes</entry></row>
+          </thead>
+          <tbody>
+            <row><entry>All Profile A Required patterns</entry><entry>Required</entry>
+              <entry>Profile A required set must be complete before first paying customer.</entry></row>
+            <row><entry>Three-Two-One Backup (full)</entry><entry>Required</entry>
+              <entry>All three copies including Neo4j. S3 CRR enabled.</entry></row>
+            <row><entry>Single-Channel Alert Aggregation</entry><entry>Required</entry>
+              <entry>All alerts must route to one channel. Alert fatigue review monthly.</entry></row>
+            <row><entry>Structured Incident Response</entry><entry>Required</entry>
+              <entry>GitHub issue for every P1/P2. Post-incident update within 24 hours.</entry></row>
+            <row><entry>Post-Incident Runbook Update</entry><entry>Required</entry>
+              <entry>Every incident must improve the runbook.</entry></row>
+            <row><entry>Preview Environment Gate</entry><entry>Required</entry>
+              <entry>Required for any feature that affects paying customer data or flows.</entry></row>
+            <row><entry>Cost Guardrails</entry><entry>Required</entry>
+              <entry>Budget alerts prevent surprise bills that exceed revenue.</entry></row>
+            <row><entry>Restore Drill</entry><entry>Required monthly</entry>
+              <entry>Run restore drill log monthly. Quarterly is the absolute minimum.</entry></row>
+            <row><entry>Customer Incident Communication</entry><entry>Required</entry>
+              <entry>P1/P2 customer notification process must be defined before it is needed.</entry></row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="profile-c">
+      <title>Profile C: Regulated or Customer-Data-Heavy</title>
+      <p><b>Situation:</b> The application handles PII, financial data, health data, or
+        operates under a legal framework that creates data protection obligations
+        (GDPR, HIPAA, SOC 2, PCI-DSS, or similar). Customer data protection is not
+        an option—it is a legal requirement with personal and corporate liability.</p>
+      <p><b>Risk profile:</b> High. A breach or data loss event can trigger regulatory
+        fines, breach notifications, and legal action. The security governance playbook
+        is not optional.</p>
+
+      <table>
+        <title>Pattern Requirements — Profile C</title>
+        <tgroup cols="3">
+          <colspec colname="c1" colwidth="35*"/>
+          <colspec colname="c2" colwidth="15*"/>
+          <colspec colname="c3" colwidth="50*"/>
+          <thead>
+            <row><entry>Pattern / Activity</entry><entry>Status</entry><entry>Notes</entry></row>
+          </thead>
+          <tbody>
+            <row><entry>All Profile B Required patterns</entry><entry>Required</entry>
+              <entry>Profile B required set is the baseline.</entry></row>
+            <row><entry>IAM least privilege (all services)</entry><entry>Required</entry>
+              <entry>Every service account and API key must have minimum necessary permissions.</entry></row>
+            <row><entry>Secret scanning</entry><entry>Required</entry>
+              <entry>gitleaks or GitHub Advanced Security on every commit.</entry></row>
+            <row><entry>Quarterly access review</entry><entry>Required</entry>
+              <entry>Review all credentials: GitHub, cloud, Stripe, Datadog, Sentry, database users.</entry></row>
+            <row><entry>Backup immutability (S3 Object Lock)</entry><entry>Required</entry>
+              <entry>Backups must be tamper-resistant for audit trail purposes.</entry></row>
+            <row><entry>Breach response branch in incident playbook</entry><entry>Required</entry>
+              <entry>Evidence preservation, provider log review, customer notification decision.</entry></row>
+            <row><entry>Encryption key recovery plan</entry><entry>Required</entry>
+              <entry>Document key management and recovery before a key loss event.</entry></row>
+            <row><entry>PITR for PostgreSQL</entry><entry>Required</entry>
+              <entry>Point-in-time recovery required when transaction log integrity matters.</entry></row>
+            <row><entry>Audit log review process</entry><entry>Required</entry>
+              <entry>Monthly review of CloudTrail, GitHub audit log, and Stripe event log.</entry></row>
+            <row><entry>Legal notification decision tree</entry><entry>Required</entry>
+              <entry>Know who to notify and within what timeframe for your jurisdiction.</entry></row>
+          </tbody>
+        </tgroup>
+      </table>
+
+      <note type="warning">
+        <p>This library does not constitute legal advice. If you are subject to HIPAA, PCI-DSS,
+          or another specific regulatory framework, consult a compliance specialist before
+          relying on these patterns as your sole control documentation.</p>
+      </note>
+    </section>
+
+    <section id="moving-between-profiles">
+      <title>Moving Between Profiles</title>
+      <p>Profiles are not permanent. When you cross a profile boundary, run a gap
+        analysis against the new profile's required set before continuing to
+        operate. Common transitions:</p>
+      <ul>
+        <li><b>A to B</b>: First paying customer. Complete all Profile B Required items
+          before accepting payment. The
+          <xref href="../../reference/r-production-readiness-checklist.dita">Production
+            Readiness Checklist</xref> is the go/no-go gate.</li>
+        <li><b>B to C</b>: Regulatory trigger (GDPR customer, HIPAA feature, SOC 2
+          audit request). Complete the security governance playbook and access review
+          before handling regulated data.</li>
+      </ul>
+    </section>
+
+  </conbody>
+
+  <related-links>
+    <link href="c-start-here.dita">
+      <linktext>Start Here</linktext>
+    </link>
+    <link href="c-minimum-viable-operations.dita">
+      <linktext>Minimum Viable Operations</linktext>
+    </link>
+    <link href="../../reference/r-production-readiness-checklist.dita">
+      <linktext>Production Readiness Checklist</linktext>
+    </link>
+    <link href="../../playbook/t-pb-security-governance.dita">
+      <linktext>Security Governance Playbook</linktext>
+    </link>
+  </related-links>
+
+</concept>

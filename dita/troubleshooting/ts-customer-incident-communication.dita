@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE troubleshooting PUBLIC "-//OASIS//DTD DITA Troubleshooting//EN" "troubleshooting.dtd">
+<troubleshooting id="ts-customer-incident-communication" outputclass="troubleshooting">
+  <title>Customer Incident Communication</title>
+  <shortdesc>Templates and decision criteria for notifying customers during a P1 or P2
+    incident: when to notify, what to say, how to update the status page, and how to
+    communicate resolution.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="procedure"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-24"/></critdates>
+  </prolog>
+
+  <troublebody>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>P1 Incident: Service Is Down, Customers Cannot Access the Application</title>
+      <p>The service is completely unavailable. The Datadog uptime check is failing.
+        Customers may already be aware of the outage before you detect it.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>The cause is under investigation (apply the incident response playbook in
+          parallel). This topic focuses on the communication track, which runs
+          simultaneously with the technical triage track.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Post the initial status page update within 15 minutes of declaring
+              a P1 incident. Use this template:</cmd>
+            <info>
+              <p><b>Status page update — Initial (P1):</b></p>
+              <codeblock xml:space="preserve">Title: Service Disruption — [YYYY-MM-DD HH:MM UTC]
+Status: Investigating
+
+We are investigating an issue affecting access to [APP_NAME]. Some or all users
+may be unable to access the service.
+
+We have identified the issue and are working on a fix. We will post an update
+within 30 minutes.
+
+Next update: [HH:MM UTC]</codeblock>
+            </info>
+          </step>
+          <step>
+            <cmd>If you use a transactional email service (SendGrid, Postmark, or
+              similar), send a notification to affected customers within 30 minutes
+              for any outage exceeding the threshold in your environment profile.
+              Use this template:</cmd>
+            <info>
+              <p><b>Email — P1 initial notification:</b></p>
+              <codeblock xml:space="preserve">Subject: [APP_NAME] Service Disruption — [Date]
+
+Hello,
+
+We are currently experiencing a service disruption that may be preventing you
+from accessing [APP_NAME]. We sincerely apologize for the inconvenience.
+
+Our team is actively working to resolve this issue. We will send you an update
+within 30 minutes, or as soon as the service is restored.
+
+Current status: https://[STATUS_PAGE_URL]
+
+Thank you for your patience.
+
+[Your name]
+[APP_NAME]</codeblock>
+              Only send this email if the outage is confirmed to exceed 15 minutes.
+              Do not send a customer email for outages resolved in under 15 minutes.</info>
+          </step>
+          <step>
+            <cmd>Post a status update every 30 minutes during the outage, even if
+              there is no new information:</cmd>
+            <info>
+              <p><b>Status page update — Ongoing:</b></p>
+              <codeblock xml:space="preserve">Title: Service Disruption — Update [N] — [HH:MM UTC]
+Status: Identified (or: Monitoring)
+
+We have identified the cause of the outage as [BRIEF CAUSE — e.g., "a database
+connectivity issue"] and are implementing a fix.
+
+We expect to restore service by approximately [HH:MM UTC]. We will post
+another update at [HH:MM UTC].
+
+Next update: [HH:MM UTC]</codeblock>
+            </info>
+          </step>
+          <step>
+            <cmd>When the service is restored, post the resolution update immediately:</cmd>
+            <info>
+              <p><b>Status page update — Resolved:</b></p>
+              <codeblock xml:space="preserve">Title: Service Restored — [YYYY-MM-DD HH:MM UTC]
+Status: Resolved
+
+[APP_NAME] is fully operational. The service disruption that began at
+[START HH:MM UTC] has been resolved.
+
+Duration: [X] minutes
+Impact: All users / Users in [region] / Users using [feature]
+Root cause: [1–2 sentences summarizing the cause]
+
+We will publish a full post-incident summary within 24 hours at [STATUS_PAGE_URL].
+
+We apologize for the disruption and thank you for your patience.</codeblock>
+            </info>
+          </step>
+          <step>
+            <cmd>Send a resolution email to customers who received the initial
+              notification:</cmd>
+            <info>
+              <p><b>Email — P1 resolution:</b></p>
+              <codeblock xml:space="preserve">Subject: [APP_NAME] Service Restored — [Date]
+
+Hello,
+
+[APP_NAME] is now fully operational. We have resolved the service disruption
+that occurred on [Date] between [START HH:MM] and [END HH:MM UTC].
+
+Root cause: [1-2 sentences]
+
+We take the reliability of your service seriously and we apologize for the
+inconvenience. We will be publishing a full incident report at [STATUS_PAGE_URL].
+
+[Optional: any compensation or SLA credit information]
+
+Thank you for your understanding.
+
+[Your name]
+[APP_NAME]</codeblock>
+            </info>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>P2 Incident: Service Is Degraded, Partial Impact on Customers</title>
+      <p>The service is running but a feature or subset of users is affected. Error
+        rates are elevated but the application is mostly functional.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>The cause is under investigation. P2 incidents require customer communication
+          when the degradation affects a core feature (payments, login, primary workflow)
+          or when the expected recovery time exceeds 30 minutes.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Post a status page update for P2 incidents that affect a core feature
+              or exceed 30 minutes:</cmd>
+            <info>
+              <p><b>Status page update — P2:</b></p>
+              <codeblock xml:space="preserve">Title: Partial Service Disruption — [YYYY-MM-DD HH:MM UTC]
+Status: Investigating
+
+We are experiencing degraded performance affecting [SPECIFIC FEATURE OR USER SEGMENT].
+Other features are operating normally.
+
+We are investigating the cause and will post an update within 30 minutes.
+
+Next update: [HH:MM UTC]</codeblock>
+              For P2 incidents resolved within 30 minutes with no customer reports,
+              a status page update is optional. Use judgment based on the number of
+              affected customers.</info>
+          </step>
+          <step>
+            <cmd>For P2 incidents affecting payments specifically, post the status update
+              and notify affected customers even if recovery is expected within 15 minutes.
+              Payment failures have direct financial impact and require immediate
+              transparency.</cmd>
+          </step>
+          <step>
+            <cmd>When resolved, post the resolution update and send any required
+              follow-up emails using the same templates as P1 (scaled to the
+              impact).</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Status Page Decision: When to Post and When Not to Post</title>
+      <p>The operator is uncertain whether an operational issue warrants a public status
+        page update.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>Status page fatigue (over-posting) causes customers to stop reading updates.
+          Under-posting damages trust when customers discover outages through other
+          channels. This decision tree defines the threshold.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Use this decision tree to determine whether to post a status update:</cmd>
+            <info>
+              <ol>
+                <li>Is any paying customer affected? If no → do not post. If yes → continue.</li>
+                <li>Is the expected impact duration less than 5 minutes AND already resolved?
+                  If yes → do not post. If no → continue.</li>
+                <li>Is the affected feature a core feature (login, payments, primary
+                  workflow)? If yes → post immediately. If no → continue.</li>
+                <li>Has the degradation lasted more than 15 minutes? If yes → post.
+                  If no → monitor and reassess in 5 minutes.</li>
+              </ol>
+              <p>When in doubt, post. A status update that turns out to be a false alarm
+                (posted too early, resolved quickly) is far less damaging than
+                customers discovering an outage before the operator acknowledges it.</p>
+            </info>
+          </step>
+          <step>
+            <cmd>After resolving the incident, decide whether to publish a post-incident
+              report. Use this threshold:</cmd>
+            <info>
+              <ul>
+                <li><b>Publish</b>: Any P1 incident. Any P2 incident lasting more than
+                  30 minutes. Any incident involving a data integrity question or
+                  potential data loss.</li>
+                <li><b>Do not publish</b>: P3 incidents (internal only). P2 incidents
+                  lasting under 15 minutes with no customer reports. False alarms
+                  resolved before affecting customers.</li>
+              </ul>
+              The post-incident report is linked from the status page incident entry.
+              Publish within 24 hours of resolution.</info>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+  </troublebody>
+
+  <related-links>
+    <link href="../playbook/t-pb-incident-response.dita">
+      <linktext>Incident Response Playbook</linktext>
+    </link>
+    <link href="../patterns/incident/c-p-structured-incident-response.dita">
+      <linktext>Structured Incident Response</linktext>
+    </link>
+    <link href="../patterns/incident/c-p-post-incident-runbook-update.dita">
+      <linktext>Post-Incident Runbook Update</linktext>
+    </link>
+  </related-links>
+
+</troubleshooting>

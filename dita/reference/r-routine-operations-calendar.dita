@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
+<reference id="r-routine-operations-calendar" outputclass="fact">
+  <title>Routine Operations Calendar</title>
+  <shortdesc>The weekly, monthly, quarterly, and annual operational maintenance tasks
+    for a solo-operated SaaS, with pattern and playbook references for each task.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="fact"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-24"/></critdates>
+  </prolog>
+
+  <refbody>
+
+    <section id="weekly">
+      <title>Weekly (Every Monday)</title>
+      <table>
+        <tgroup cols="3">
+          <colspec colname="c1" colwidth="40*"/>
+          <colspec colname="c2" colwidth="35*"/>
+          <colspec colname="c3" colwidth="25*"/>
+          <thead>
+            <row><entry>Task</entry><entry>What to check</entry><entry>Reference</entry></row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Review alert channel</entry>
+              <entry>Scan <codeph>#ops-alerts</codeph> for the past 7 days. Any alert
+                that fired more than 3 times without requiring action needs its threshold
+                adjusted.</entry>
+              <entry><xref href="../patterns/observability/c-p-single-channel-alert.dita">Single-Channel
+                Alert Aggregation</xref></entry>
+            </row>
+            <row>
+              <entry>Confirm backup sentinel</entry>
+              <entry>Check the sentinel file timestamp:
+                <codeph>aws s3 cp s3://$BACKUP_BUCKET/sentinel/postgres-prod.json -</codeph>
+                Confirm <codeph>last_backup</codeph> is within RPO. Also check Neo4j
+                sentinel if applicable.</entry>
+              <entry><xref href="../patterns/reliability/c-p-automated-backup-sentinel.dita">Automated
+                Backup Sentinel</xref></entry>
+            </row>
+            <row>
+              <entry>Review Sentry new issues</entry>
+              <entry>Check Sentry for any error that appeared for the first time this week.
+                Triage: known/tracked, new bug requiring a fix, or noise requiring
+                a filter rule.</entry>
+              <entry><xref href="../patterns/observability/c-p-structured-log-correlation.dita">Structured
+                Log Correlation</xref></entry>
+            </row>
+            <row>
+              <entry>Review GitHub Actions failures</entry>
+              <entry>Check the Actions tab for any failed or skipped scheduled workflows
+                (backup, validate, synthetic checks). Re-enable any disabled workflow.</entry>
+              <entry><xref href="../patterns/cicd/c-p-zero-touch-deployment.dita">Zero-Touch
+                Deployment</xref></entry>
+            </row>
+            <row>
+              <entry>Check dependency advisories</entry>
+              <entry>Review GitHub Dependabot alerts or <codeph>pip-audit</codeph> output.
+                Critical severity advisories are blockers for the next deployment.</entry>
+              <entry><xref href="../troubleshooting/ts-deployment-failures.dita">Deployment
+                Failures</xref></entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="monthly">
+      <title>Monthly (First Week of Each Month)</title>
+      <table>
+        <tgroup cols="3">
+          <colspec colname="c1" colwidth="40*"/>
+          <colspec colname="c2" colwidth="35*"/>
+          <colspec colname="c3" colwidth="25*"/>
+          <thead>
+            <row><entry>Task</entry><entry>What to check</entry><entry>Reference</entry></row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Restore drill</entry>
+              <entry>Restore the most recent backup to a non-production database. Verify
+                row counts. Record the result in
+                <codeph>runbook/restore-drill-log.md</codeph>. Rotate which backup copy
+                you test each month (Copy 1 → Copy 2 → Copy 3 → repeat).</entry>
+              <entry><xref href="../playbook/t-pb-backup-restore.dita">Backup and Restore
+                Playbook</xref></entry>
+            </row>
+            <row>
+              <entry>Review cloud cost</entry>
+              <entry>Compare the monthly bill to the previous month. Any service that
+                increased more than 25% month-over-month warrants investigation. Check
+                S3 storage growth, data transfer, and compute hours.</entry>
+              <entry><xref href="../patterns/infrastructure/c-p-cost-guardrails.dita">Cost
+                Guardrails</xref></entry>
+            </row>
+            <row>
+              <entry>Rotate expiring credentials</entry>
+              <entry>Check <codeph>runbook/credential-inventory.md</codeph> for credentials
+                with a next-rotation date in the current month. Rotate and update the
+                inventory.</entry>
+              <entry><codeph>runbook/credential-inventory.md</codeph></entry>
+            </row>
+            <row>
+              <entry>Review Datadog dashboard</entry>
+              <entry>Check p99 API latency trend, database connection pool utilization,
+                and disk usage trends. Look for gradual growth that will become a problem
+                in 30–60 days.</entry>
+              <entry><xref href="../patterns/observability/c-p-external-monitoring-anchor.dita">External
+                Monitoring Anchor</xref></entry>
+            </row>
+            <row>
+              <entry>Review open incidents and follow-ups</entry>
+              <entry>Check GitHub for any open incident issues or follow-up tasks from
+                previous incidents. Every incident must have a permanent fix ticket or a
+                documented decision to accept the risk.</entry>
+              <entry><xref href="../patterns/incident/c-p-post-incident-runbook-update.dita">Post-Incident
+                Runbook Update</xref></entry>
+            </row>
+            <row>
+              <entry>Apply dependency updates</entry>
+              <entry>Merge Dependabot PRs for non-critical updates. Test in preview
+                environment before merging to main. Pin major version upgrades to a
+                planned date.</entry>
+              <entry><xref href="../patterns/cicd/c-p-preview-environment-gate.dita">Preview
+                Environment Gate</xref></entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="quarterly">
+      <title>Quarterly (Every 3 Months)</title>
+      <table>
+        <tgroup cols="3">
+          <colspec colname="c1" colwidth="40*"/>
+          <colspec colname="c2" colwidth="35*"/>
+          <colspec colname="c3" colwidth="25*"/>
+          <thead>
+            <row><entry>Task</entry><entry>What to check</entry><entry>Reference</entry></row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Full access review</entry>
+              <entry>Review all active credentials and access grants: GitHub collaborators
+                and tokens, AWS IAM users and roles, Cloudflare API tokens, Stripe
+                restricted keys, Datadog API keys, Sentry tokens, database users. Remove
+                any credential that is no longer needed.</entry>
+              <entry><xref href="../playbook/t-pb-security-governance.dita">Security
+                Governance Playbook</xref></entry>
+            </row>
+            <row>
+              <entry>Full restore drill (both databases)</entry>
+              <entry>Restore both PostgreSQL and Neo4j backups. Verify cross-store
+                consistency. Measure RTO: the time from starting the restore to confirmed
+                application health. Compare against the RTO target in
+                <codeph>runbook/environment-profile.md</codeph>.</entry>
+              <entry><xref href="../playbook/t-pb-backup-restore.dita">Backup and Restore
+                Playbook</xref></entry>
+            </row>
+            <row>
+              <entry>Tabletop incident exercise</entry>
+              <entry>Walk through a hypothetical P1 scenario using the incident response
+                playbook. Identify any step that is unclear or requires updating. Update
+                the triage prompt template with current system information.</entry>
+              <entry><xref href="../playbook/t-pb-incident-response.dita">Incident Response
+                Playbook</xref></entry>
+            </row>
+            <row>
+              <entry>IaC drift check</entry>
+              <entry>Run <codeph>terraform plan</codeph> and confirm zero drift between
+                IaC state and actual infrastructure. Any drift indicates out-of-band
+                changes that must be reconciled or imported.</entry>
+              <entry><xref href="../patterns/infrastructure/c-p-infrastructure-as-code.dita">Infrastructure
+                as Code</xref></entry>
+            </row>
+            <row>
+              <entry>Review alert thresholds</entry>
+              <entry>Audit all Datadog alert rules. For each alert, confirm it requires
+                operator action when it fires. Adjust thresholds that are generating
+                noise or missing real failures.</entry>
+              <entry><xref href="../patterns/observability/c-p-single-channel-alert.dita">Single-Channel
+                Alert Aggregation</xref></entry>
+            </row>
+            <row>
+              <entry>Production readiness re-check</entry>
+              <entry>Re-run the
+                <xref href="r-production-readiness-checklist.dita">Production Readiness
+                  Checklist</xref> for any items that were deferred or that may have
+                regressed since the last check.</entry>
+              <entry><xref href="r-production-readiness-checklist.dita">Production Readiness
+                Checklist</xref></entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="annual">
+      <title>Annual</title>
+      <table>
+        <tgroup cols="3">
+          <colspec colname="c1" colwidth="40*"/>
+          <colspec colname="c2" colwidth="35*"/>
+          <colspec colname="c3" colwidth="25*"/>
+          <thead>
+            <row><entry>Task</entry><entry>What to check</entry><entry>Reference</entry></row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Runbook freshness review</entry>
+              <entry>Read every playbook and pattern topic. Flag any content that references
+                deprecated APIs, outdated provider features, or procedures that no longer
+                match the actual stack. Update or mark as needing update.</entry>
+              <entry>All patterns and playbooks</entry>
+            </row>
+            <row>
+              <entry>Encryption key rotation (if applicable)</entry>
+              <entry>Rotate the S3 KMS key used for backup encryption. Verify that existing
+                backups can still be decrypted with the old key (retained in key history)
+                and that new backups use the new key.</entry>
+              <entry><xref href="../patterns/reliability/c-p-three-two-one-backup.dita">Three-Two-One
+                Backup</xref></entry>
+            </row>
+            <row>
+              <entry>Disaster recovery simulation</entry>
+              <entry>Simulate a full region outage. Restore from Copy 2 or Copy 3. Measure
+                actual RTO and compare against targets. Update the RTO table in
+                <codeph>runbook/environment-profile.md</codeph> with measured values.</entry>
+              <entry><xref href="../playbook/t-pb-backup-restore.dita">Backup and Restore
+                Playbook</xref></entry>
+            </row>
+            <row>
+              <entry>Provider contract and support plan review</entry>
+              <entry>Review the support plans for each provider. Confirm the support plan
+                matches the criticality of the product. Update vendor support escalation
+                paths in <codeph>runbook/environment-profile.md</codeph>.</entry>
+              <entry><codeph>runbook/environment-profile.md</codeph></entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+  </refbody>
+
+  <related-links>
+    <link href="r-production-readiness-checklist.dita">
+      <linktext>Production Readiness Checklist</linktext>
+    </link>
+    <link href="r-rpo-rto-table.dita">
+      <linktext>RPO and RTO by Service</linktext>
+    </link>
+    <link href="../patterns/overview/c-minimum-viable-operations.dita">
+      <linktext>Minimum Viable Operations</linktext>
+    </link>
+  </related-links>
+
+</reference>

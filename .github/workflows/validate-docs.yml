@@ -1,0 +1,104 @@
+name: Validate Documentation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate-xml:
+    name: Validate DITA XML
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install xmllint
+        run: sudo apt-get install -y libxml2-utils
+
+      - name: Validate all DITA files (well-formedness)
+        run: |
+          find dita -name '*.dita' -o -name '*.ditamap' | sort | while read f; do
+            xmllint --noout "$f" 2>&1 && echo "OK: $f" || { echo "FAIL: $f"; exit 1; }
+          done
+
+      - name: Count DITA files and report
+        run: |
+          echo "DITA topics: $(find dita -name '*.dita' | wc -l)"
+          echo "DITA maps: $(find dita -name '*.ditamap' | wc -l)"
+
+  validate-links:
+    name: Validate Internal Cross-References
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check all xref and topicref hrefs resolve to existing files
+        run: python3 scripts/validate-links.py
+
+  validate-snippets:
+    name: Lint Shell Snippets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install shellcheck
+        run: sudo apt-get install -y shellcheck
+
+      - name: Extract and lint shell snippets from DITA files
+        run: bash scripts/validate-snippets.sh
+
+  validate-diagrams:
+    name: Check Diagram Source/PNG Parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify every .mmds source file has a corresponding .png
+        run: |
+          missing=0
+          for src in diagrams/source/*.mmds; do
+            base=$(basename "$src" .mmds)
+            if [ ! -f "diagrams/png/${base}.png" ]; then
+              echo "MISSING PNG for: $src"
+              missing=$((missing + 1))
+            fi
+          done
+          if [ $missing -gt 0 ]; then
+            echo "$missing PNG files missing. Run: make render-diagrams"
+            exit 1
+          fi
+          echo "All $(ls diagrams/source/*.mmds | wc -l) .mmds files have corresponding PNGs."
+
+  check-runbook-files:
+    name: Verify Runbook Auxiliary Files Exist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check required runbook files are present
+        run: |
+          required=(
+            "runbook/environment-profile.md"
+            "runbook/credential-inventory.md"
+            "runbook/triage-prompt-template.md"
+            "runbook/restore-drill-log.md"
+            ".github/ISSUE_TEMPLATE/incident.md"
+          )
+          missing=0
+          for f in "${required[@]}"; do
+            if [ ! -f "$f" ]; then
+              echo "MISSING: $f"
+              missing=$((missing + 1))
+            else
+              echo "OK: $f"
+            fi
+          done
+          if [ $missing -gt 0 ]; then
+            exit 1
+          fi

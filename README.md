@@ -8,13 +8,17 @@ A Christopher Alexander–style pattern library for operating a solo-developer S
 ## What this is
 
 This runbook is a structured knowledge base — not a tutorial and not a generic checklist.
-It documents 20 operational patterns, each answering: *what recurring problem does this
+It documents 21 operational patterns, each answering: *what recurring problem does this
 solve, why does this solution work, and exactly how do I apply it to this stack?*
 
 Patterns are organized by layer (Infrastructure → CI/CD → Reliability → Observability →
 Incident Response → Integration), with a grammar that shows how they combine into complete
-operational sequences. Five end-to-end playbooks apply those sequences to the scenarios
+operational sequences. Six end-to-end playbooks apply those sequences to the scenarios
 most likely to wake you up at 2am.
+
+**New to the library?** Open `dita/patterns/overview/c-start-here.dita` first. It routes
+you to the right patterns for your operator profile and points you to the correct playbook
+for whatever is happening right now.
 
 ---
 
@@ -23,11 +27,13 @@ most likely to wake you up at 2am.
 ```
 dita/
 ├── maps/
-│   └── runbook.ditamap          # Root map — 51 topics
+│   └── runbook.ditamap          # Root map — 64 topics
 ├── patterns/
-│   ├── overview/                # Library overview + 5 governing principles
-│   ├── infrastructure/          # 4 patterns: Managed Service First, Container-First,
-│   │                            #   Infrastructure as Code, Secrets Per Environment
+│   ├── overview/                # Start Here, Operator Profiles, Minimum Viable
+│   │                            #   Operations, Library Overview, Governing Principles
+│   ├── infrastructure/          # 5 patterns: Managed Service First, Container-First,
+│   │                            #   Infrastructure as Code, Secrets Per Environment,
+│   │                            #   Cost Guardrails
 │   ├── cicd/                    # 4 patterns: Branch Per Environment, Zero-Touch
 │   │                            #   Deployment, Preview Environment Gate, Idempotent
 │   │                            #   Migration
@@ -44,33 +50,52 @@ dita/
 │   ├── c-grammar-layers.dita    # What each layer establishes
 │   ├── c-grammar-sequences.dita # 5 named sequences (New SaaS Setup, Incident
 │   │                            #   Response, Disaster Recovery, etc.)
-│   └── r-grammar-reference.dita # Full dependency table for all 20 patterns
+│   └── r-grammar-reference.dita # Full dependency table for all 21 patterns
 ├── playbook/
 │   ├── t-pb-initial-stack-setup.dita      # Build the full stack from scratch
 │   ├── t-pb-production-deployment.dita    # Routine deploy + rollback
 │   ├── t-pb-incident-response.dita        # Alert → triage → mitigate → resolve
 │   ├── t-pb-backup-restore.dita           # Restore drill and disaster recovery
-│   └── t-pb-integration-onboarding.dita   # Add a third-party API integration
+│   ├── t-pb-integration-onboarding.dita   # Add a third-party API integration
+│   └── t-pb-security-governance.dita      # Quarterly access review + breach response
+├── reference/
+│   ├── r-production-readiness-checklist.dita  # Go/no-go gate before first paid customer
+│   ├── r-routine-operations-calendar.dita     # Weekly/monthly/quarterly/annual tasks
+│   └── r-rpo-rto-table.dita                   # RPO/RTO targets + PITR + immutability
 ├── lifecycle/
 │   ├── c-solution-lifecycle.dita  # 5 stages: Setup → Mature Operations
 │   └── c-pattern-lifecycle.dita   # 5 stages: Identified → Retired
 ├── troubleshooting/
-│   ├── ts-deployment-failures.dita  # CI/CD pipeline failures (5 conditions)
-│   ├── ts-database-issues.dita      # PostgreSQL + Neo4j failures (5 conditions)
-│   └── ts-monitoring-gaps.dita      # Alert fatigue, blind spots (4 conditions)
+│   ├── ts-deployment-failures.dita             # CI/CD pipeline failures (5 conditions)
+│   ├── ts-database-issues.dita                 # PostgreSQL + Neo4j failures (5 conditions)
+│   ├── ts-monitoring-gaps.dita                 # Alert fatigue, blind spots (4 conditions)
+│   ├── ts-dns-domain-failure.dita              # DNS, SSL, and Cloudflare failures
+│   ├── ts-email-deliverability.dita            # Transactional email and DKIM/SPF issues
+│   ├── ts-third-party-api-failure.dita         # OAuth, rate limits, quota, provider outage
+│   └── ts-customer-incident-communication.dita # Status page, customer notices, templates
 └── glossary/                        # 15 glossentry topics
 
 diagrams/
-├── source/    # 25 Mermaid source files (.mmds) — one per pattern + grammar/lifecycle
-└── png/       # 25 rendered PNGs (generated from source/)
+├── source/    # 26 Mermaid source files (.mmds) — one per pattern + grammar/lifecycle
+└── png/       # 26 rendered PNGs (generated from source/)
 
 runbook/
+├── environment-profile.md      # Fill this in first — canonical names, URLs, bucket names
 ├── triage-prompt-template.md   # Fill this during incident triage; submit to AI assistant
-└── credential-inventory.md     # Track all credentials, rotation schedule, last rotated
+├── credential-inventory.md     # Track all credentials, rotation schedule, last rotated
+└── restore-drill-log.md        # Record every restore drill result here
+
+scripts/
+├── validate-links.py    # Check all DITA cross-reference hrefs resolve
+└── validate-snippets.sh # Extract and shellcheck shell snippets from DITA codeblocks
+
+Makefile                 # validate-docs, render-html, render-pdf, render-diagrams
 
 .github/
-└── ISSUE_TEMPLATE/
-    └── incident.md             # GitHub issue template for incident tracking
+├── ISSUE_TEMPLATE/
+│   └── incident.md             # GitHub issue template for incident tracking
+└── workflows/
+    └── validate-docs.yml       # CI: XML validation, link check, snippet lint, diagram parity
 ```
 
 ---
@@ -111,6 +136,8 @@ before Layer 2, Layer 2 before Layer 3, and so on. The grammar reference table
 
 ## Quick-start sequences
 
+**New to this library** — open `dita/patterns/overview/c-start-here.dita`.
+
 **New product from scratch** — follow the New SaaS Setup sequence in
 `c-grammar-sequences.dita` (15 patterns, 3–5 days):
 Managed Service First → Container-First → IaC → Secrets → Branch Per Env →
@@ -118,36 +145,42 @@ Idempotent Migration → Health Check → Zero-Touch Deploy → 3-2-1 Backup →
 Backup Sentinel → External Monitor → Alert Aggregation → Structured Logs →
 AI Triage → Structured Incident Response.
 
+**Before first paying customer** — complete the Production Readiness Checklist
+(`r-production-readiness-checklist.dita`) and fill in `runbook/environment-profile.md`.
+
 **Production alert received** — open `t-pb-incident-response.dita`.
 
-**Restore from backup** — open `t-pb-backup-restore.dita`.
+**Restore from backup** — open `t-pb-backup-restore.dita`. Record results in
+`runbook/restore-drill-log.md`.
 
 **Adding a payment integration** — open `t-pb-integration-onboarding.dita`.
 
+**Quarterly security review** — open `t-pb-security-governance.dita`.
+
 ---
 
-## Rendering the DITA output
-
-This library uses standard DITA 1.3 with OASIS public DTDs. Process with the
-[DITA Open Toolkit](https://www.dita-ot.org/) (DITA-OT 4.x):
+## Validation and build
 
 ```bash
-# HTML5 output
-dita --input=dita/maps/runbook.ditamap --format=html5 --output=out/html5
+# Run all validation checks (requires xmllint, python3, shellcheck)
+make validate-docs
 
-# PDF output (requires the PDF2 plugin)
-dita --input=dita/maps/runbook.ditamap --format=pdf --output=out/pdf
+# Individual checks
+make validate-xml       # DITA XML well-formedness
+make validate-links     # Cross-reference href resolution
+make validate-snippets  # Shell snippet linting
+make validate-diagrams  # Source/PNG parity
+
+# Rendering (requires DITA-OT 4.x)
+make render-html
+make render-pdf
+
+# Regenerate all diagrams (requires @mermaid-js/mermaid-cli)
+make render-diagrams
 ```
 
-The `diagrams/png/` files are pre-rendered from the `.mmds` Mermaid sources.
-To regenerate them after editing a source file:
-
-```bash
-# Requires @mermaid-js/mermaid-cli (npm install -g @mermaid-js/mermaid-cli)
-for src in diagrams/source/*.mmds; do
-  mmdc -i "$src" -o "diagrams/png/$(basename "$src" .mmds).png"
-done
-```
+CI runs all validation checks automatically on every push and pull request
+(`.github/workflows/validate-docs.yml`).
 
 ---
 
@@ -155,8 +188,10 @@ done
 
 | File | When to use |
 |---|---|
+| `runbook/environment-profile.md` | Fill in first — all playbook variables derive from here |
 | `runbook/triage-prompt-template.md` | During active incident — fill and submit to AI assistant |
 | `runbook/credential-inventory.md` | Credential rotation schedule and audit |
+| `runbook/restore-drill-log.md` | Record every restore drill result |
 | `.github/ISSUE_TEMPLATE/incident.md` | Open a GitHub issue for every P1/P2 incident |
 
 ---

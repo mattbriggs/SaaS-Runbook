@@ -1,0 +1,21 @@
+flowchart TD
+    AWS["AWS Budgets\n(monthly threshold)"]
+    CF["Cloudflare\nBilling Alerts"]
+    FLY["Fly.io\nSpend Alerts"]
+    DD["Datadog\nUsage Alerts"]
+
+    AWS -->|"SNS / email"| CHAN["#ops-alerts\nSlack Channel"]
+    CF  -->|"email → Slack"| CHAN
+    FLY -->|"email → Slack"| CHAN
+    DD  -->|"webhook"| CHAN
+
+    CHAN --> OPS["Operator Review"]
+
+    OPS --> Q{"Bill > 150%\nof expected?"}
+    Q -->|"No"| MON["Continue monitoring"]
+    Q -->|"Yes"| INV["Investigate\ncost spike"]
+    INV --> REM["Remediate:\nstop runaway job,\nscale down resource,\nupdate budget estimate"]
+
+    style CHAN fill:#e8f4e8,stroke:#2d862d
+    style Q fill:#fff3cd,stroke:#856404
+    style REM fill:#f8d7da,stroke:#842029

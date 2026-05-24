@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE troubleshooting PUBLIC "-//OASIS//DTD DITA Troubleshooting//EN" "troubleshooting.dtd">
+<troubleshooting id="ts-email-deliverability" outputclass="troubleshooting">
+  <title>Email Deliverability</title>
+  <shortdesc>Diagnose and resolve transactional email delivery failures including bounces,
+    spam filtering, DKIM/SPF misconfiguration, and sending domain reputation
+    degradation.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="procedure"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-24"/></critdates>
+  </prolog>
+
+  <troublebody>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Transactional Emails Not Arriving (SendGrid, Postmark, SES)</title>
+      <p>Customers report not receiving transactional emails (account verification,
+        password reset, receipts). The application is not logging email send errors,
+        but emails are not arriving in customer inboxes.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>Most common causes: (1) emails are being delivered to the spam/junk folder;
+          (2) DKIM or SPF authentication is failing, causing Gmail or other providers
+          to reject or quarantine the message; (3) the sending API key is invalid or
+          the account is suspended; (4) the recipient's address hard-bounced and the
+          provider suppressed further sends to that address.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Check the email provider dashboard for delivery failures and bounces.
+              For SendGrid: Email Activity → filter by recipient address. For Postmark:
+              Message Streams → Activity. For AWS SES: Monitor tab in the SES
+              console.</cmd>
+          </step>
+          <step>
+            <cmd>Verify DKIM and SPF records for the sending domain:</cmd>
+            <info>
+              <codeblock xml:space="preserve"># Check SPF record
+dig TXT $DNS_ZONE | grep "v=spf1"
+# Expected: includes your email provider's sending servers
+# e.g., "v=spf1 include:sendgrid.net include:amazonses.com ~all"
+
+# Check DKIM record (replace SELECTOR with your provider's selector)
+dig TXT SELECTOR._domainkey.$DNS_ZONE
+# Expected: a p= field containing your DKIM public key</codeblock>
+              If either record is missing or incorrect, add or correct it in the
+              Cloudflare DNS dashboard. DKIM and SPF are required for inbox delivery
+              from custom domains. Propagation takes up to 48 hours.</info>
+          </step>
+          <step>
+            <cmd>Check for DMARC policy failures. A DMARC policy that rejects
+              unauthenticated mail will cause delivery failures if SPF or DKIM is
+              not aligned:</cmd>
+            <info>
+              <codeblock xml:space="preserve">dig TXT _dmarc.$DNS_ZONE
+# Minimal DMARC policy for initial setup (monitoring only):
+# "v=DMARC1; p=none; rua=mailto:dmarc-reports@example.com"</codeblock>
+              Start with <codeph>p=none</codeph> (monitoring only), review the DMARC
+              reports, then gradually move to <codeph>p=quarantine</codeph> and
+              finally <codeph>p=reject</codeph> as alignment improves.</info>
+          </step>
+          <step>
+            <cmd>Check whether the recipient is on the provider's suppression list.
+              A hard bounce or spam complaint adds an address to the suppression list.
+              Future sends to that address are blocked without error.</cmd>
+            <info>In SendGrid: Suppressions → Bounces / Spam Reports. Remove an address
+              from the suppression list only if the customer confirms the bounce was
+              a temporary error (full mailbox, typo in address). Do not remove hard
+              bounces automatically.</info>
+          </step>
+          <step>
+            <cmd>Send a test email using the provider's API to verify the API key is
+              valid and the account is active:</cmd>
+            <info>
+              <codeblock xml:space="preserve"># SendGrid test send (requires API key with "Mail Send" permission)
+curl -X POST https://api.sendgrid.com/v3/mail/send \
+  -H "Authorization: Bearer $SENDGRID_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "personalizations": [{"to": [{"email": "test@example.com"}]}],
+    "from": {"email": "noreply@'$DNS_ZONE'"},
+    "subject": "Deliverability Test",
+    "content": [{"type": "text/plain", "value": "Test message"}]
+  }'
+# Expected: HTTP 202 Accepted</codeblock>
+            </info>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>High Bounce or Spam Complaint Rate</title>
+      <p>The email provider dashboard shows a bounce rate above 2% or a spam complaint
+        rate above 0.1%. The provider has issued a warning or suspended sending
+        for the account.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>High bounce rates indicate the mailing list contains many invalid addresses.
+          High spam complaint rates indicate recipients do not recognize the sender
+          or did not consent to receiving the emails. Either condition damages the
+          sending domain reputation and can result in account suspension.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Download the bounce list from the provider and categorize bounces:
+              hard bounces (invalid address, domain does not exist) versus soft bounces
+              (mailbox full, temporary failure). Remove all hard-bounced addresses
+              from your user database or mailing list immediately.</cmd>
+          </step>
+          <step>
+            <cmd>Review which email type is generating spam complaints. If complaints
+              are from marketing emails, add a prominent unsubscribe link and honor
+              unsubscribe requests immediately. If complaints are from transactional
+              emails, the emails may be reaching the wrong recipients (data entry
+              errors at signup).</cmd>
+          </step>
+          <step>
+            <cmd>Implement email address verification at signup. Send a verification
+              email and require confirmation before adding the address to the active
+              user pool. This prevents invalid or mistyped addresses from entering
+              the system.</cmd>
+          </step>
+          <step>
+            <cmd>Contact the provider's support team to explain the situation and
+              request account reinstatement if sending has been suspended. Provide
+              evidence of the remediation steps taken (bounce list cleanup,
+              unsubscribe mechanism, verification implementation).</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+  </troublebody>
+
+  <related-links>
+    <link href="../patterns/integration/c-p-credential-isolation.dita">
+      <linktext>Credential Isolation</linktext>
+    </link>
+    <link href="ts-customer-incident-communication.dita">
+      <linktext>Customer Incident Communication</linktext>
+    </link>
+    <link href="../patterns/infrastructure/c-p-secrets-per-environment.dita">
+      <linktext>Secrets Per Environment</linktext>
+    </link>
+  </related-links>
+
+</troubleshooting>

@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
+<concept id="start-here" outputclass="overview">
+  <title>Start Here</title>
+  <shortdesc>A one-page entry point for new operators: which profile fits your situation,
+    which patterns to implement first, and which playbook to open when something
+    goes wrong.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="concept"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+      <othermeta name="maturity-stage" content="entry"/>
+    </metadata>
+    <critdates><created date="2026-05-24"/></critdates>
+  </prolog>
+
+  <conbody>
+
+    <section id="what-this-is">
+      <title>What This Library Is</title>
+      <p>This library is a pattern language for a solo developer operating a production SaaS.
+        It does not tell you what to code. It tells you <b>what operational moves to make</b>,
+        in what order, and why—so that a single operator can maintain a production product with
+        the reliability discipline of a larger team.</p>
+      <p>The library is organized in six layers. Each layer depends on the layers above it.
+        You cannot skip Layer 2 and expect Layer 4 to work. The grammar topics explain the
+        dependency order; the quick-start sequences below translate that order into a
+        first-day checklist.</p>
+    </section>
+
+    <section id="which-profile">
+      <title>Which Profile Fits You?</title>
+      <p>Read each description and pick the one that matches your current situation. The
+        profile determines which patterns to implement immediately and which to defer.
+        Full details are in
+        <xref href="c-operator-profiles.dita">Operator Profiles</xref>.</p>
+
+      <dl>
+        <dlentry>
+          <dt>Profile A: Pre-Revenue Solo Founder</dt>
+          <dd>No paying customers. Product is in development or early free access.
+            You have days, not hours, to build infrastructure.
+            <b>Required now:</b> Layers 1–2 (Infrastructure + CI/CD patterns) and the backup
+            sentinel. <b>Defer:</b> Neo4j backup, full observability stack, incident
+            response formalization.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Profile B: Paid Customers Under 100</dt>
+          <dd>First revenue exists. Customers are paying and expect uptime.
+            You need to be able to detect and recover from failures within minutes.
+            <b>Required now:</b> All of Layers 1–4 (through Observability) and the full
+            incident response pattern. <b>Defer:</b> advanced PITR, security governance
+            playbook, compliance documentation.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Profile C: Regulated or Customer-Data-Heavy</dt>
+          <dd>You handle PII, financial data, health data, or operate in a regulated
+            jurisdiction. Customer data protection is a legal requirement, not just
+            a reliability concern.
+            <b>Required now:</b> All 20 patterns, the security governance playbook, access
+            review, IAM least privilege, secret scanning, and breach response planning.
+            <b>No deferral path</b> for security patterns.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+    <section id="minimum-path">
+      <title>Minimum Viable Path to First Production Customer</title>
+      <p>If you are starting from scratch, implement these patterns in order before your
+        first paying customer. Full detail for each gate is in
+        <xref href="c-minimum-viable-operations.dita">Minimum Viable Operations</xref>.</p>
+      <ol>
+        <li><b>Gate 1 — Infrastructure</b>: Managed Service First, Container-First,
+          Secrets Per Environment. Estimated effort: 1 day.</li>
+        <li><b>Gate 2 — CI/CD</b>: Branch Per Environment, Zero-Touch Deployment,
+          Idempotent Migration. Estimated effort: 1–2 days.</li>
+        <li><b>Gate 3 — Reliability</b>: Health-Check-Driven Recovery, Automated Backup
+          Sentinel (PostgreSQL only), Three-Two-One Backup. Estimated effort: 1 day.</li>
+        <li><b>Gate 4 — Observability</b>: External Monitoring Anchor, Single-Channel
+          Alert Aggregation. Estimated effort: 0.5 days.</li>
+        <li><b>Gate 5 — Incident Readiness</b>: AI-Assisted Triage, fill in
+          <codeph>runbook/environment-profile.md</codeph> and
+          <codeph>runbook/credential-inventory.md</codeph>. Estimated effort: 0.5 days.</li>
+      </ol>
+      <p>Total estimated effort: 4–5 days of focused implementation. Do not launch a paid
+        product before Gate 5 is complete.</p>
+    </section>
+
+    <section id="emergency-navigation">
+      <title>Something Is Wrong Right Now — Where to Go</title>
+      <table>
+        <tgroup cols="2">
+          <colspec colname="c1" colwidth="40*"/>
+          <colspec colname="c2" colwidth="60*"/>
+          <thead>
+            <row><entry>Situation</entry><entry>Open this first</entry></row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Service is down or returning 5xx</entry>
+              <entry><xref href="../../playbook/t-pb-incident-response.dita">Incident
+                Response Playbook</xref></entry>
+            </row>
+            <row>
+              <entry>Database is unavailable or corrupted</entry>
+              <entry><xref href="../../playbook/t-pb-backup-restore.dita">Backup and
+                Restore Playbook</xref>, then
+                <xref href="../../troubleshooting/ts-database-issues.dita">Database
+                Issues</xref></entry>
+            </row>
+            <row>
+              <entry>CI/CD pipeline is failing</entry>
+              <entry><xref href="../../troubleshooting/ts-deployment-failures.dita">Deployment
+                Failures</xref></entry>
+            </row>
+            <row>
+              <entry>Monitoring is not alerting correctly</entry>
+              <entry><xref href="../../troubleshooting/ts-monitoring-gaps.dita">Monitoring
+                Gaps</xref></entry>
+            </row>
+            <row>
+              <entry>DNS or domain is not resolving</entry>
+              <entry><xref href="../../troubleshooting/ts-dns-domain-failure.dita">DNS
+                and Domain Failure</xref></entry>
+            </row>
+            <row>
+              <entry>Third-party API (Stripe, OAuth, etc.) is failing</entry>
+              <entry><xref href="../../troubleshooting/ts-third-party-api-failure.dita">Third-Party
+                API Failure</xref></entry>
+            </row>
+            <row>
+              <entry>Customers are asking about the outage</entry>
+              <entry><xref href="../../troubleshooting/ts-customer-incident-communication.dita">Customer
+                Incident Communication</xref></entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="full-library-map">
+      <title>Full Library Map</title>
+      <p>When you are not in an emergency, read in this order:</p>
+      <ol>
+        <li>This topic (done).</li>
+        <li><xref href="c-operator-profiles.dita">Operator Profiles</xref> — find your profile
+          and its required pattern set.</li>
+        <li><xref href="c-minimum-viable-operations.dita">Minimum Viable
+          Operations</xref> — implementation gates and go/no-go criteria.</li>
+        <li><xref href="c-pattern-library-overview.dita">Pattern Library Overview</xref> — the
+          full pattern taxonomy and layer model.</li>
+        <li><xref href="../../grammar/c-grammar-sequences.dita">Pattern
+          Sequences</xref> — named operational flows that compose patterns into
+          end-to-end procedures.</li>
+        <li>The pattern topics for your profile's required set, in layer order.</li>
+        <li>The playbook for the operational scenario you are about to perform.</li>
+      </ol>
+    </section>
+
+  </conbody>
+
+  <related-links>
+    <link href="c-operator-profiles.dita">
+      <linktext>Operator Profiles</linktext>
+    </link>
+    <link href="c-minimum-viable-operations.dita">
+      <linktext>Minimum Viable Operations</linktext>
+    </link>
+    <link href="c-pattern-library-overview.dita">
+      <linktext>Pattern Library Overview</linktext>
+    </link>
+    <link href="../../grammar/c-grammar-sequences.dita">
+      <linktext>Pattern Sequences</linktext>
+    </link>
+  </related-links>
+
+</concept>

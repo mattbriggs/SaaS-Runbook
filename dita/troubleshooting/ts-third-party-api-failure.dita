@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE troubleshooting PUBLIC "-//OASIS//DTD DITA Troubleshooting//EN" "troubleshooting.dtd">
+<troubleshooting id="ts-third-party-api-failure" outputclass="troubleshooting">
+  <title>Third-Party API Failure</title>
+  <shortdesc>Diagnose and respond to third-party API failures including OAuth token expiry,
+    rate limit exhaustion, API quota depletion, and provider outages that affect
+    application availability.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="procedure"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-24"/></critdates>
+  </prolog>
+
+  <troublebody>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>OAuth Access Token Expired or Rejected</title>
+      <p>The application returns 401 errors for API calls that were working previously.
+        Application logs show <codeph>401 Unauthorized</codeph> or
+        <codeph>invalid_grant</codeph> from a third-party OAuth provider. Users cannot
+        access a feature that depends on the third-party integration.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>The OAuth access token has expired and the refresh token rotation failed,
+          or the refresh token itself has expired (common with providers that enforce
+          absolute refresh token expiry, such as Google's 6-month expiry for unverified
+          apps). Alternatively, the token was revoked by the user or by the provider
+          due to a security event.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Identify which OAuth provider and which token is failing from the
+              application logs:</cmd>
+            <info>
+              <codeblock xml:space="preserve"># Search Datadog Logs for 401 errors with the provider name
+service:$DD_SERVICE status:error @http.status_code:401 @provider:google
+
+# Or query application logs directly
+fly logs --app $PROD_APP | grep -i "401\|invalid_grant\|token expired" | tail -20</codeblock>
+            </info>
+          </step>
+          <step>
+            <cmd>Check whether the refresh token is stored and is non-null in the
+              database. A null or missing refresh token means the initial OAuth flow
+              must be repeated:</cmd>
+            <info>
+              <codeblock xml:space="preserve">psql "$DATABASE_URL" -c \
+  "SELECT user_id, provider, token_expires_at, refresh_token IS NOT NULL AS has_refresh
+   FROM oauth_tokens WHERE provider = 'google' ORDER BY token_expires_at LIMIT 10;"</codeblock>
+              If <codeph>has_refresh</codeph> is false for affected users, those users
+              must re-authorize the application.</info>
+          </step>
+          <step>
+            <cmd>If the refresh token exists but is rejected, the token may have been
+              revoked. Trigger a re-authorization flow for the affected users. Implement
+              a user-facing error message that guides them to reconnect their account:
+              "Your [Provider] connection has expired. Please reconnect to continue."</cmd>
+          </step>
+          <step>
+            <cmd>To prevent future token expiry failures, implement proactive token refresh:
+              schedule a background job that refreshes tokens 5 minutes before expiry
+              rather than refreshing reactively on a 401 response.</cmd>
+            <info>Python example using <codeph>httpx</codeph>:
+              <codeblock xml:space="preserve">async def refresh_oauth_token(user_id: int, provider: str) -> str:
+    token = await db.get_oauth_token(user_id, provider)
+    if token.expires_at - datetime.utcnow() > timedelta(minutes=5):
+        return token.access_token  # Not yet expiring
+
+    response = await httpx.post(provider_token_url, data={
+        "grant_type": "refresh_token",
+        "refresh_token": token.refresh_token,
+        "client_id": settings.OAUTH_CLIENT_ID,
+        "client_secret": settings.OAUTH_CLIENT_SECRET,
+    })
+    response.raise_for_status()
+    new_token_data = response.json()
+    await db.update_oauth_token(user_id, provider, new_token_data)
+    return new_token_data["access_token"]</codeblock>
+            </info>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Rate Limit Exhaustion (429 Too Many Requests)</title>
+      <p>The application logs show <codeph>429 Too Many Requests</codeph> responses from
+        a third-party API. Certain features are failing for all users simultaneously,
+        not just specific accounts.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>The application is making API calls faster than the provider's rate limit
+          allows. Common triggers: a batch job, a background task processing a large
+          queue, or a sudden traffic spike that multiplied per-request API calls.
+          Rate limits are typically enforced per API key, per account, or per endpoint.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Identify which API endpoint and which rate limit is being exceeded.
+              Most providers include the limit and remaining count in response headers:</cmd>
+            <info>
+              <codeblock xml:space="preserve"># Check logs for 429 responses with provider details
+fly logs --app $PROD_APP | grep "429" | tail -20
+
+# If the provider includes rate limit headers, log them:
+# X-RateLimit-Limit: 100
+# X-RateLimit-Remaining: 0
+# X-RateLimit-Reset: 1716508800  (Unix timestamp when the window resets)</codeblock>
+            </info>
+          </step>
+          <step>
+            <cmd>Implement exponential backoff with jitter for all third-party API calls.
+              Do not retry immediately on a 429 — wait for the reset window:</cmd>
+            <info>
+              <codeblock xml:space="preserve">import asyncio, random
+
+async def call_with_retry(fn, *args, max_retries=3, **kwargs):
+    for attempt in range(max_retries):
+        try:
+            return await fn(*args, **kwargs)
+        except RateLimitError as e:
+            if attempt == max_retries - 1:
+                raise
+            wait = (2 ** attempt) + random.uniform(0, 1)
+            await asyncio.sleep(wait)
+    raise RuntimeError("Max retries exceeded")</codeblock>
+              If the response includes a <codeph>Retry-After</codeph> header or
+              <codeph>X-RateLimit-Reset</codeph> timestamp, sleep until that time
+              rather than using exponential backoff.</info>
+          </step>
+          <step>
+            <cmd>For batch jobs that hit rate limits, implement a token bucket or
+              rate limiter to spread API calls evenly over time. For immediate relief,
+              pause the batch job until the rate limit window resets.</cmd>
+          </step>
+          <step>
+            <cmd>Contact the provider to request a rate limit increase if the current
+              limit is insufficient for the product's requirements. Most providers offer
+              higher limits on paid plans.</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>API Quota Exhausted for the Billing Period</title>
+      <p>The application logs show <codeph>403 Forbidden</codeph> or a provider-specific
+        error such as "quota exceeded" or "over limit." The issue affects all users
+        and does not reset after a few minutes (unlike a rate limit).</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>A monthly or billing-period quota has been exhausted. This is distinct from
+          a per-minute/hour rate limit: a quota exhaustion lasts until the billing
+          period resets (often the first of the month) or until the plan is upgraded.
+          Common examples: Google Maps API call quota, SendGrid email send quota,
+          OpenAI token quota.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Confirm it is a quota exhaustion (not a rate limit) by checking the
+              provider dashboard. Look for a quota or usage graph that has reached
+              its ceiling.</cmd>
+          </step>
+          <step>
+            <cmd>Immediate mitigation: disable or gracefully degrade the feature that
+              depends on the exhausted API. Show users a clear message rather than
+              returning a 500 error:
+              "This feature is temporarily unavailable. We'll restore it shortly."</cmd>
+          </step>
+          <step>
+            <cmd>Upgrade the provider plan or purchase additional quota units through
+              the provider dashboard. Most providers allow on-demand quota increases.</cmd>
+          </step>
+          <step>
+            <cmd>Add quota monitoring. Track the provider's usage metrics and alert
+              when usage reaches 80% of the quota limit, giving time to upgrade before
+              exhaustion:</cmd>
+            <info>Add a Datadog metric that tracks API call count against the quota
+              limit. Set an alert at 80% utilization. For providers with usage dashboards
+              but no API for quota metrics, set a calendar reminder on the first of
+              each month to check usage.</info>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Third-Party Provider Outage</title>
+      <p>A third-party service the application depends on (Stripe, SendGrid, GitHub,
+        AWS, Cloudflare, or similar) is experiencing a service outage. The provider's
+        status page confirms the outage. All API calls to that provider are failing.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>The provider is experiencing an infrastructure failure outside the operator's
+          control. The only available responses are to degrade gracefully, communicate
+          with customers, and monitor the provider's status page for recovery.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Confirm the outage is on the provider's side by checking their status
+              page:</cmd>
+            <info>
+              <ul>
+                <li>Stripe: <codeph>https://status.stripe.com</codeph></li>
+                <li>AWS: <codeph>https://health.aws.amazon.com</codeph></li>
+                <li>Cloudflare: <codeph>https://www.cloudflarestatus.com</codeph></li>
+                <li>GitHub: <codeph>https://www.githubstatus.com</codeph></li>
+                <li>Fly.io: <codeph>https://status.fly.io</codeph></li>
+                <li>Datadog: <codeph>https://status.datadoghq.com</codeph></li>
+                <li>Sentry: <codeph>https://status.sentry.io</codeph></li>
+                <li>Neo4j Aura: <codeph>https://status.neo4j.io</codeph></li>
+              </ul>
+            </info>
+          </step>
+          <step>
+            <cmd>Implement graceful degradation for the affected feature. If Stripe is
+              down, disable payment processing and show a message. If email delivery
+              is down, queue emails for retry. Do not show unhandled 500 errors
+              to customers.</cmd>
+          </step>
+          <step>
+            <cmd>Open a GitHub incident issue if the provider outage is affecting
+              paying customers. Apply the incident response playbook for customer
+              communication even when the root cause is external. See:
+              <xref href="ts-customer-incident-communication.dita">Customer Incident
+                Communication</xref>.</cmd>
+          </step>
+          <step>
+            <cmd>Monitor the provider's status page for the incident update and
+              recovery notification. Subscribe to status page email or RSS
+              notifications to receive updates without manual polling.</cmd>
+          </step>
+          <step>
+            <cmd>After the provider recovers, process any queued or failed operations.
+              For payment operations, reconcile the Stripe event log with your
+              database to identify any events that need reprocessing.</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+  </troublebody>
+
+  <related-links>
+    <link href="../patterns/integration/c-p-payment-api-idempotency.dita">
+      <linktext>Payment API Idempotency</linktext>
+    </link>
+    <link href="../patterns/integration/c-p-credential-isolation.dita">
+      <linktext>Credential Isolation</linktext>
+    </link>
+    <link href="ts-customer-incident-communication.dita">
+      <linktext>Customer Incident Communication</linktext>
+    </link>
+    <link href="../playbook/t-pb-incident-response.dita">
+      <linktext>Incident Response Playbook</linktext>
+    </link>
+  </related-links>
+
+</troubleshooting>

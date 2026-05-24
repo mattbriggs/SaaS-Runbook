@@ -1,0 +1,273 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE task PUBLIC "-//OASIS//DTD DITA General Task//EN" "generalTask.dtd">
+<task id="pb-security-governance" outputclass="procedure">
+  <title>Security Governance Playbook</title>
+  <shortdesc>Quarterly access review, credential rotation, secret scanning, IAM least-privilege
+    verification, and breach response procedures for a solo-operated SaaS.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="procedure"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+      <othermeta name="pattern-sequences" content="Security Governance"/>
+    </metadata>
+    <critdates><created date="2026-05-24"/></critdates>
+  </prolog>
+
+  <taskbody>
+
+    <prereq>
+      <p>Before running this playbook:</p>
+      <ul>
+        <li><codeph>runbook/credential-inventory.md</codeph> is current and complete.</li>
+        <li><codeph>runbook/environment-profile.md</codeph> lists all vendor support
+          escalation paths.</li>
+        <li>Administrative access to: GitHub, AWS Console, Cloudflare, Stripe, Datadog,
+          Sentry, and the production database.</li>
+        <li>Estimated time: 2–3 hours for a full quarterly review.</li>
+      </ul>
+    </prereq>
+
+    <context>
+      <p>Run this playbook quarterly (see
+        <xref href="../reference/r-routine-operations-calendar.dita">Routine Operations
+          Calendar</xref>). Run it immediately if a credential compromise is suspected,
+        a team member with access leaves, or an access review is triggered by a regulatory
+        requirement. Profile C operators (regulated) must complete this playbook before
+        handling regulated data.</p>
+    </context>
+
+    <steps>
+      <stepsection>Section 1: GitHub Access Review</stepsection>
+      <step>
+        <cmd>Review repository collaborators and organization members:</cmd>
+        <info>
+          <codeblock xml:space="preserve"># List collaborators with access level
+gh api repos/$REPO/collaborators --jq '.[] | {login: .login, role: .role_name}'
+
+# For org repos, list org members
+gh api orgs/$ORG_NAME/members --jq '.[].login'</codeblock>
+          Remove any collaborator who no longer requires access. For a solo developer,
+          the expected list is typically just the owner account.</info>
+      </step>
+      <step>
+        <cmd>Review and rotate GitHub personal access tokens and fine-grained tokens:</cmd>
+        <info>GitHub Settings → Developer settings → Personal access tokens. For each
+          token: (1) confirm it is still needed; (2) confirm its expiry date; (3) confirm
+          it has the minimum necessary scopes. Revoke tokens that are unused or
+          over-privileged. Create replacement tokens with reduced scope if
+          needed.</info>
+      </step>
+      <step>
+        <cmd>Review GitHub Actions secrets for all environments:</cmd>
+        <info>Repository Settings → Secrets and variables → Actions. Verify every secret
+          in every GitHub Environment (dev, preview, production) is still needed and has
+          a known owner. Delete secrets for services that are no longer in use.</info>
+      </step>
+
+      <stepsection>Section 2: AWS IAM Review</stepsection>
+      <step>
+        <cmd>List all IAM users and access keys:</cmd>
+        <info>
+          <codeblock xml:space="preserve">aws iam list-users --query 'Users[*].[UserName,CreateDate]' --output table
+
+# List access keys for each user
+aws iam list-access-keys --user-name $USER_NAME \
+  --query 'AccessKeyMetadata[*].[AccessKeyId,Status,CreateDate]' --output table</codeblock>
+          <note type="warning">
+            <p>Do not proceed if you find IAM users or access keys you do not recognize.
+              Treat unrecognized credentials as a potential compromise. Immediately
+              deactivate (do not delete) the unrecognized key and investigate
+              CloudTrail logs before taking further action.</p>
+          </note>
+          Rotate any access key older than 90 days. Create a new key, update all
+          references to the old key (GitHub Secrets, local <codeph>.env.ops</codeph>),
+          then delete the old key.</info>
+      </step>
+      <step>
+        <cmd>Verify IAM policies follow least privilege. Review the IAM policy attached
+          to the GitHub Actions deploy role and the backup role:</cmd>
+        <info>The deploy role should have only the permissions needed to deploy to
+          the production hosting provider (Fly.io API access or ECS
+          <codeph>UpdateService</codeph> + ECR <codeph>GetAuthorizationToken</codeph>).
+          The backup role should have only <codeph>s3:PutObject</codeph>,
+          <codeph>s3:GetObject</codeph>, and <codeph>kms:GenerateDataKey</codeph> on
+          the backup bucket — not <codeph>s3:*</codeph> or
+          <codeph>AdministratorAccess</codeph>.
+          <codeblock xml:space="preserve"># Show the policies attached to a role
+aws iam list-attached-role-policies --role-name GithubActionsBackupRole \
+  --query 'AttachedPolicies[*].[PolicyName,PolicyArn]' --output table
+
+# Show the policy document
+aws iam get-policy-version \
+  --policy-arn arn:aws:iam::ACCOUNT_ID:policy/BackupPolicy \
+  --version-id v1 \
+  --query 'PolicyVersion.Document'</codeblock>
+        </info>
+      </step>
+
+      <stepsection>Section 3: Third-Party Service Credential Review</stepsection>
+      <step>
+        <cmd>Review Stripe restricted keys:</cmd>
+        <info>Stripe Dashboard → Developers → API keys → Restricted keys. For each key:
+          confirm it is in use, confirm it has only the permissions needed
+          (for example, a webhook key should not have write access to payment
+          intents). Revoke keys that are unused.</info>
+      </step>
+      <step>
+        <cmd>Review Datadog API and application keys:</cmd>
+        <info>Datadog → Organization Settings → API Keys / Application Keys. Revoke
+          any key that is not associated with an active integration. Rotate keys
+          older than 90 days.</info>
+      </step>
+      <step>
+        <cmd>Review Sentry auth tokens:</cmd>
+        <info>Sentry → User Settings → Auth Tokens. Revoke tokens that are
+          not actively used. Confirm each token has the minimum necessary
+          scopes.</info>
+      </step>
+      <step>
+        <cmd>Review database users (PostgreSQL):</cmd>
+        <info>
+          <codeblock xml:space="preserve">psql "$DATABASE_URL" -c \
+  "SELECT usename, usesuper, usecreatedb, usecreaterole
+   FROM pg_user ORDER BY usename;"</codeblock>
+          The application service account should not be a superuser
+          (<codeph>usesuper = false</codeph>). It should have
+          <codeph>CONNECT</codeph>, <codeph>SELECT</codeph>, <codeph>INSERT</codeph>,
+          <codeph>UPDATE</codeph>, and <codeph>DELETE</codeph> on application tables only.
+          The backup user should have <codeph>SELECT</codeph> only. Drop any database
+          user that is not needed.</info>
+      </step>
+      <step>
+        <cmd>Update <codeph>runbook/credential-inventory.md</codeph> with the current
+          rotation dates and any credentials that were changed during this review.</cmd>
+      </step>
+
+      <stepsection>Section 4: Secret Scanning</stepsection>
+      <step>
+        <cmd>Run <codeph>gitleaks</codeph> against the entire repository history to detect
+          any accidentally committed secrets:</cmd>
+        <info>
+          <codeblock xml:space="preserve"># Install gitleaks (macOS)
+brew install gitleaks
+
+# Scan full git history
+gitleaks detect --source . --log-opts="--all" --report-format json \
+  --report-path /tmp/gitleaks-report.json
+
+echo "Findings:"
+cat /tmp/gitleaks-report.json | python3 -c "
+import json, sys
+data = json.load(sys.stdin)
+for f in data:
+    print(f['RuleID'], f['File'], 'line', f['StartLine'])"</codeblock>
+          <note type="caution">
+            <p>Any secret found in git history must be treated as compromised, even if
+              the commit was later reverted. Immediately rotate the credential. Do not
+              attempt to rewrite git history as the primary remediation — rotate first,
+              then evaluate whether history rewriting is warranted.</p>
+          </note>
+        </info>
+      </step>
+      <step>
+        <cmd>Enable GitHub secret scanning for the repository if not already enabled:</cmd>
+        <info>Repository Settings → Code security and analysis → Secret scanning → Enable.
+          Also enable "Push protection" to block future pushes containing detected
+          secrets.</info>
+      </step>
+
+      <stepsection>Section 5: Breach Response (if a compromise is suspected)</stepsection>
+      <step>
+        <cmd>If a credential compromise is suspected, do not delete evidence. First,
+          capture the CloudTrail events from the last 24 hours for the suspected
+          credential:</cmd>
+        <info>
+          <codeblock xml:space="preserve">aws cloudtrail lookup-events \
+  --lookup-attributes AttributeKey=AccessKeyId,AttributeValue=AKIAIOSFODNN7EXAMPLE \
+  --start-time "$(date -u -v-24H +%Y-%m-%dT%H:%M:%SZ)" \
+  --query 'Events[*].[EventTime,EventName,SourceIPAddress]' \
+  --output table</codeblock>
+          Record all API actions performed by the compromised credential. This is
+          evidence for the incident record and may be required for a breach
+          notification.</info>
+      </step>
+      <step>
+        <cmd>Deactivate (do not delete) the compromised credential:</cmd>
+        <info>
+          <codeblock xml:space="preserve"># Deactivate an AWS access key (preserves the key for investigation)
+aws iam update-access-key \
+  --user-name $USER_NAME \
+  --access-key-id AKIAIOSFODNN7EXAMPLE \
+  --status Inactive</codeblock>
+          For GitHub tokens: revoke through GitHub Settings → Developer settings.
+          For Stripe keys: revoke through Stripe Dashboard → Developers → API keys.
+          For database passwords: change the password immediately.</info>
+      </step>
+      <step>
+        <cmd>Assess the scope of the compromise. For each action the compromised
+          credential performed:</cmd>
+        <info>
+          <ul>
+            <li>Was customer data accessed? If yes, a breach notification may be
+              required. Consult the legal notification decision tree for your
+              jurisdiction.</li>
+            <li>Were additional credentials created or escalated? If yes, treat all
+              credentials in the account as potentially compromised.</li>
+            <li>Were resources created, modified, or deleted? Audit all affected
+              resources.</li>
+          </ul>
+          Open a GitHub incident issue to track the compromise response. Apply the
+          incident response playbook in parallel with this playbook.</info>
+      </step>
+      <step>
+        <cmd>After the scope is assessed, rotate all credentials as a precaution if
+          the compromised credential had broad access (AWS IAM administrator, GitHub
+          admin token, database superuser).</cmd>
+      </step>
+      <step>
+        <cmd>Determine whether customer notification is required. Notification is
+          typically required when customer PII, payment data, or account credentials
+          were exposed. Consult the applicable regulatory framework (GDPR Article 33
+          requires notifying the supervisory authority within 72 hours of awareness
+          for eligible breaches).</cmd>
+      </step>
+    </steps>
+
+    <result>
+      <p>All credentials have been reviewed and any expired or unused credentials have
+        been rotated or revoked. The credential inventory is current. Any compromised
+        credential has been deactivated, the scope of the compromise has been assessed,
+        and customer notification has been evaluated.</p>
+    </result>
+
+    <postreq>
+      <p>After completing the quarterly review:</p>
+      <ul>
+        <li>Update the last-reviewed date in
+          <codeph>runbook/credential-inventory.md</codeph>.</li>
+        <li>Schedule the next quarterly review in your calendar.</li>
+        <li>If any new security finding was identified (leaked secret, over-privileged
+          role, unused credential), create a GitHub issue to track the permanent
+          remediation.</li>
+      </ul>
+    </postreq>
+
+  </taskbody>
+
+  <related-links>
+    <link href="../patterns/integration/c-p-credential-isolation.dita">
+      <linktext>Credential Isolation</linktext>
+    </link>
+    <link href="../patterns/infrastructure/c-p-secrets-per-environment.dita">
+      <linktext>Secrets Per Environment</linktext>
+    </link>
+    <link href="t-pb-incident-response.dita">
+      <linktext>Incident Response Playbook</linktext>
+    </link>
+    <link href="../reference/r-routine-operations-calendar.dita">
+      <linktext>Routine Operations Calendar</linktext>
+    </link>
+  </related-links>
+
+</task>

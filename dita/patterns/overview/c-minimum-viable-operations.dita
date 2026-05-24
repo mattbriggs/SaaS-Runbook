@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
+<concept id="minimum-viable-operations" outputclass="concept">
+  <title>Minimum Viable Operations</title>
+  <shortdesc>The minimum operational infrastructure required at each stage of a solo SaaS,
+    with explicit go/no-go gates: before first user, before first paid customer, and
+    before meaningful scale.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="concept"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+      <othermeta name="maturity-stage" content="entry"/>
+    </metadata>
+    <critdates><created date="2026-05-24"/></critdates>
+  </prolog>
+
+  <conbody>
+
+    <section id="rationale">
+      <title>Why Staged Gates</title>
+      <p>Implementing the full 20-pattern library before the first user wastes time on
+        problems you do not yet have. Implementing none of it before the first paid
+        customer is negligent. Staged gates define the minimum viable infrastructure
+        at each stage and make the go/no-go decision explicit rather than
+        instinctive.</p>
+      <p>Each gate is a checklist, not a guideline. A gate is not passed until every
+        item is checked. If you cannot check an item, it is a blocker.</p>
+    </section>
+
+    <section id="gate-1">
+      <title>Gate 1: Before First User (Any User)</title>
+      <p>These items must be in place before any person other than the developer accesses
+        the production system. Estimated implementation time: 2–3 days.</p>
+
+      <dl>
+        <dlentry>
+          <dt>Secrets are never in source control</dt>
+          <dd>All environment-specific values are in GitHub Environment secrets.
+            No API keys, passwords, or tokens appear in <codeph>.env</codeph> files
+            committed to the repository. See:
+            <xref href="../infrastructure/c-p-secrets-per-environment.dita">Secrets Per
+              Environment</xref>.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Production deploys automatically from the main branch</dt>
+          <dd>There is no manual deploy step. The GitHub Actions deploy workflow runs
+            on merge to main and deploys to the production environment without
+            operator intervention. See:
+            <xref href="../cicd/c-p-zero-touch-deployment.dita">Zero-Touch
+              Deployment</xref>.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Database migrations are idempotent</dt>
+          <dd>All Alembic migrations use <codeph>if_not_exists=True</codeph> or equivalent.
+            Running migrations twice does not fail. See:
+            <xref href="../cicd/c-p-idempotent-migration.dita">Idempotent
+              Migration</xref>.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>The application has a health endpoint</dt>
+          <dd><codeph>/health/ready</codeph> returns 200 when the application is ready to
+            serve requests. The container runtime restarts the container when the health
+            check fails. See:
+            <xref href="../reliability/c-p-health-check-recovery.dita">Health-Check-Driven
+              Recovery</xref>.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>An external uptime check exists</dt>
+          <dd>Datadog Synthetics or an equivalent external monitor checks the health endpoint
+            every 5 minutes and sends an alert to the operator on failure. See:
+            <xref href="../observability/c-p-external-monitoring-anchor.dita">External
+              Monitoring Anchor</xref>.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>PostgreSQL has a daily backup</dt>
+          <dd>The GitHub Actions backup workflow runs daily. The sentinel file is written
+            after each successful backup. See:
+            <xref href="../reliability/c-p-automated-backup-sentinel.dita">Automated Backup
+              Sentinel</xref>.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>The environment profile is filled in</dt>
+          <dd>All fields in <codeph>runbook/environment-profile.md</codeph> are complete,
+            including production URLs, backup bucket names, and vendor support links.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+    <section id="gate-2">
+      <title>Gate 2: Before First Paid Customer</title>
+      <p>These items must be in place before accepting the first payment. A paid customer
+        creates a financial and reputational obligation to maintain uptime and protect data.
+        Estimated additional implementation time: 2–3 days beyond Gate 1.</p>
+
+      <dl>
+        <dlentry>
+          <dt>All Gate 1 items are checked</dt>
+          <dd>Gate 2 does not replace Gate 1. All Gate 1 items must remain in place.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Backups use a three-copy strategy</dt>
+          <dd>S3 primary + S3 cross-region replication + a second provider (Cloudflare R2
+            or equivalent). Retention is at least 30 days. See:
+            <xref href="../reliability/c-p-three-two-one-backup.dita">Three-Two-One
+              Backup</xref>.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>A restore drill has been completed</dt>
+          <dd>At least one restore from backup has been completed to a non-production
+            database, with row counts verified. The result is recorded in
+            <codeph>runbook/restore-drill-log.md</codeph>. An undrilled backup is
+            unproven.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Payment webhook signature verification is enabled</dt>
+          <dd>Every webhook endpoint validates the <codeph>Stripe-Signature</codeph> header
+            before processing the event body. See:
+            <xref href="../integration/c-p-webhook-signature-verification.dita">Webhook
+              Signature Verification</xref>.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Payment operations use idempotency keys</dt>
+          <dd>Every Stripe API call that creates a charge uses a deterministic idempotency
+            key. Duplicate submissions are handled safely. See:
+            <xref href="../integration/c-p-payment-api-idempotency.dita">Payment API
+              Idempotency</xref>.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>All alerts route to a single channel</dt>
+          <dd>Every monitoring system (Datadog, Sentry, GitHub Actions failure, backup
+            failure) sends alerts to <codeph>#ops-alerts</codeph>. There is no alert that
+            goes to a different channel or only to email. See:
+            <xref href="../observability/c-p-single-channel-alert.dita">Single-Channel
+              Alert Aggregation</xref>.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>The incident response playbook is ready</dt>
+          <dd>The triage prompt template is filled with current system information.
+            The GitHub incident issue template exists. A P1 severity drill or tabletop
+            exercise has been completed. See:
+            <xref href="../../playbook/t-pb-incident-response.dita">Incident Response
+              Playbook</xref>.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>The credential inventory is current</dt>
+          <dd>All credentials in <codeph>runbook/credential-inventory.md</codeph> are
+            entered, with rotation schedules defined. No credential is older than 90 days
+            without a documented rotation exception.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Cost alerts are configured</dt>
+          <dd>AWS/Cloudflare/Fly.io budget alerts are set. A bill that exceeds 150% of
+            the expected monthly cost triggers an operator alert. See:
+            <xref href="../infrastructure/c-p-cost-guardrails.dita">Cost
+              Guardrails</xref>.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Customer incident communication is defined</dt>
+          <dd>There are draft P1 and P2 customer notification messages. The status page
+            update process is defined. The operator knows how to notify customers before
+            an incident occurs. See:
+            <xref href="../../troubleshooting/ts-customer-incident-communication.dita">Customer
+              Incident Communication</xref>.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+    <section id="gate-3">
+      <title>Gate 3: Before Meaningful Scale (&gt;10 Paying Customers)</title>
+      <p>At meaningful scale, silent failures become visible failures. This gate adds
+        structured logging, proactive monitoring, and a documented on-call process to
+        the foundation established in Gates 1 and 2. Estimated additional implementation
+        time: 3–4 days beyond Gate 2.</p>
+
+      <dl>
+        <dlentry>
+          <dt>All Gate 2 items are checked</dt>
+          <dd>Gates are cumulative. Gate 3 does not replace Gates 1 and 2.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Structured log correlation is operational</dt>
+          <dd>Every application log event includes a <codeph>request_id</codeph> field.
+            All log fields are machine-readable JSON. Datadog Logs is parsing the JSON
+            pipeline. See:
+            <xref href="../observability/c-p-structured-log-correlation.dita">Structured
+              Log Correlation</xref>.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>A Datadog Synthetics browser test covers the critical user path</dt>
+          <dd>The most important paid feature (login → key action → completion) is covered
+            by a Datadog Synthetics browser test running every 5 minutes.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>The preview environment gate is active</dt>
+          <dd>All changes to customer-facing features must pass review in the preview
+            environment before merging to main. Manual approval is enabled for the
+            production GitHub Environment. See:
+            <xref href="../cicd/c-p-preview-environment-gate.dita">Preview Environment
+              Gate</xref>.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Post-incident reviews are documented</dt>
+          <dd>Every P1 and P2 incident has a post-incident summary in the GitHub issue.
+            The runbook has been updated to reflect any resolution steps that deviate
+            from the existing playbook. See:
+            <xref href="../incident/c-p-post-incident-runbook-update.dita">Post-Incident
+              Runbook Update</xref>.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>The routine operations calendar is followed</dt>
+          <dd>Weekly, monthly, and quarterly operations tasks are being performed and
+            recorded. See:
+            <xref href="../../reference/r-routine-operations-calendar.dita">Routine
+              Operations Calendar</xref>.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+  </conbody>
+
+  <related-links>
+    <link href="c-start-here.dita">
+      <linktext>Start Here</linktext>
+    </link>
+    <link href="c-operator-profiles.dita">
+      <linktext>Operator Profiles</linktext>
+    </link>
+    <link href="../../reference/r-production-readiness-checklist.dita">
+      <linktext>Production Readiness Checklist</linktext>
+    </link>
+    <link href="../../reference/r-routine-operations-calendar.dita">
+      <linktext>Routine Operations Calendar</linktext>
+    </link>
+  </related-links>
+
+</concept>

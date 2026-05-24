@@ -26,6 +26,9 @@
         <li>Access to an AI assistant (Claude or equivalent).</li>
         <li>The triage prompt template at
           <codeph>runbook/triage-prompt-template.md</codeph>.</li>
+        <li><codeph>runbook/environment-profile.md</codeph> filled in with current
+          <codeph>$PROD_APP</codeph>, <codeph>$API_URL</codeph>,
+          <codeph>$BACKUP_BUCKET</codeph>, and <codeph>$HEALTH_URL</codeph> values.</li>
       </ul>
     </prereq>
 
@@ -93,6 +96,14 @@
       <step>
         <cmd>Evaluate each AI hypothesis against your knowledge of the system. Mark
           each as Plausible, Unlikely, or Ruled Out.</cmd>
+        <info>
+          <note type="important">
+            <p>AI-proposed mitigations must be verified against local evidence before
+              execution. Do not run any command suggested by the AI until you have
+              confirmed the hypothesis against actual log output, metrics, or a direct
+              system check. The AI does not have access to your live system.</p>
+          </note>
+        </info>
       </step>
       <step>
         <cmd>Execute the investigation steps for the top Plausible hypothesis. Record
@@ -122,6 +133,18 @@ gh run list --branch main --limit 5</codeblock>
           new evidence and request revised hypotheses. Repeat steps 6–7.</cmd>
       </step>
 
+      <stepsection>Phase 2b: Customer Communication (P1 and P2)</stepsection>
+      <step>
+        <cmd>For P1 incidents: post an initial status page update within 15 minutes of
+          declaring the incident. For P2 incidents affecting a core feature: post within
+          30 minutes if the issue is not yet resolved.</cmd>
+        <info>Use the templates and decision tree in
+          <xref href="../troubleshooting/ts-customer-incident-communication.dita">Customer
+            Incident Communication</xref>. The communication track runs in parallel with
+          the technical triage track — do not wait for the root cause to be identified
+          before posting an initial status update.</info>
+      </step>
+
       <stepsection>Phase 3: Mitigate</stepsection>
       <step>
         <cmd>Identify the minimum change required to restore service.</cmd>
@@ -138,12 +161,23 @@ gh run list --branch main --limit 5</codeblock>
         </info>
       </step>
       <step>
-        <cmd>If the mitigation involves a database operation, verify a backup exists
-          before proceeding.</cmd>
+        <cmd>Do not proceed with any database operation, deployment change, or secret
+          rotation without completing this gate first.</cmd>
         <info>
-          <codeblock xml:space="preserve">aws s3 cp s3://BACKUP_BUCKET/sentinel/postgres-prod.json - | python3 -c \
-  "import json,sys; d=json.load(sys.stdin); print('Last backup:', d['last_backup'])"</codeblock>
-        </info>
+          <note type="caution">
+            <p><b>Pre-mitigation gate</b>: before executing any mitigation that modifies
+              the database, rotates credentials, or changes infrastructure, confirm:
+              (1) a recent backup exists; (2) a rollback path is identified; (3) the
+              exact commands to be run are reviewed against the runbook or AI hypothesis
+              output.</p>
+          </note>
+          Verify a recent backup exists (required before any database mitigation):
+          <codeblock xml:space="preserve">aws s3 cp s3://$BACKUP_BUCKET/sentinel/postgres-prod.json - | python3 -c \
+  "import json,sys; d=json.load(sys.stdin); print('Last backup:', d['last_backup'])"
+# Expected: last_backup timestamp within the RPO window (e.g., within last 24 hours)</codeblock>
+          If no recent backup exists, do not perform destructive database operations.
+          Run a manual backup first:
+          Actions → backup.yml workflow → Run workflow.</info>
       </step>
       <step>
         <cmd>Execute the mitigation. Record each action and its result in the incident
@@ -153,7 +187,7 @@ gh run list --branch main --limit 5</codeblock>
         <cmd>Verify service restoration using the health endpoint and the Datadog
           dashboard.</cmd>
         <info>
-          <codeblock xml:space="preserve">curl -s https://api.example.com/health/ready
+          <codeblock xml:space="preserve">curl -s $HEALTH_URL
 # Expected: {"status": "ready"}</codeblock>
           Also confirm in Datadog: error rate returning to baseline, request latency
           returning to normal p99.</info>
@@ -165,9 +199,28 @@ gh run list --branch main --limit 5</codeblock>
           15 minutes after mitigation is confirmed.</cmd>
       </step>
       <step>
-        <cmd>If stable, close the GitHub incident issue. Add a resolution summary
-          to the Resolve section: root cause, mitigation applied, time to
-          restore.</cmd>
+        <cmd>If stable, record incident metrics in the GitHub incident issue Resolve
+          section before closing:</cmd>
+        <info>
+          <ul>
+            <li><b>Time to acknowledge</b>: alert time → :eyes: reaction time.</li>
+            <li><b>Time to mitigate</b>: alert time → service restored time.</li>
+            <li><b>Time to resolve</b>: alert time → incident issue closed time.</li>
+            <li><b>Customer impact</b>: number of affected customers (estimate if exact
+              count is unavailable).</li>
+            <li><b>Data loss</b>: yes/no; if yes, RPO gap in minutes.</li>
+          </ul>
+        </info>
+      </step>
+      <step>
+        <cmd>Close the GitHub incident issue. Add a resolution summary to the Resolve
+          section: root cause, mitigation applied, time to restore.</cmd>
+      </step>
+      <step>
+        <cmd>Post the resolution update on the status page and send a resolution email
+          to any customers who received the initial notification. Use the templates in
+          <xref href="../troubleshooting/ts-customer-incident-communication.dita">Customer
+            Incident Communication</xref>.</cmd>
       </step>
       <step>
         <cmd>Create a follow-up task for the permanent fix if the mitigation was a

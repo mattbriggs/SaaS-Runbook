@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
+<reference id="r-rpo-rto-table" outputclass="fact">
+  <title>RPO and RTO by Service</title>
+  <shortdesc>Recovery Point Objective and Recovery Time Objective targets by data store and
+    data class, with the backup and restore strategy that achieves each target.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="fact"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-24"/></critdates>
+  </prolog>
+
+  <refbody>
+
+    <section id="definitions">
+      <title>Definitions</title>
+      <dl>
+        <dlentry>
+          <dt>RPO (Recovery Point Objective)</dt>
+          <dd>The maximum acceptable data loss measured in time. An RPO of 1 hour means
+            that in the worst case, the business can tolerate losing up to 1 hour of data.
+            RPO drives backup frequency: to achieve a 1-hour RPO, backups must run
+            at least every hour.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>RTO (Recovery Time Objective)</dt>
+          <dd>The maximum acceptable downtime from the moment of failure to the moment
+            the service is restored. RTO drives the restore process design: to achieve
+            a 4-hour RTO, the restore procedure including download, restore, verification,
+            and traffic switch must complete within 4 hours.</dd>
+        </dlentry>
+      </dl>
+      <p>The targets below are starting-point recommendations. Override them in
+        <codeph>runbook/environment-profile.md</codeph> with values appropriate for your
+        product and customers. Measure actual RTO during restore drills and update this
+        table when measured values differ from targets.</p>
+    </section>
+
+    <section id="rpo-rto-targets">
+      <title>Target RPO and RTO by Service</title>
+      <table>
+        <tgroup cols="5">
+          <colspec colname="c1" colwidth="22*"/>
+          <colspec colname="c2" colwidth="20*"/>
+          <colspec colname="c3" colwidth="12*"/>
+          <colspec colname="c4" colwidth="12*"/>
+          <colspec colname="c5" colwidth="34*"/>
+          <thead>
+            <row>
+              <entry>Service</entry>
+              <entry>Data Class</entry>
+              <entry>RPO Target</entry>
+              <entry>RTO Target</entry>
+              <entry>Strategy</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>PostgreSQL</entry>
+              <entry>Payment transactions, subscription state</entry>
+              <entry>1 hour</entry>
+              <entry>4 hours</entry>
+              <entry>Hourly pg_dump + PITR (RDS automated backups). Sentinel file verified
+                after each run. Restore to temporary DB, verify, switch traffic.</entry>
+            </row>
+            <row>
+              <entry>PostgreSQL</entry>
+              <entry>User accounts, application data (non-payment)</entry>
+              <entry>24 hours</entry>
+              <entry>8 hours</entry>
+              <entry>Daily pg_dump backup. Sentinel file verified. Restore drill monthly.</entry>
+            </row>
+            <row>
+              <entry>Neo4j</entry>
+              <entry>Graph relationships, recommendations, analytics</entry>
+              <entry>24 hours</entry>
+              <entry>8 hours</entry>
+              <entry>Daily neo4j-admin dump. Compressed and uploaded to S3. Restore drill
+                quarterly (or monthly when graph is customer-critical).</entry>
+            </row>
+            <row>
+              <entry>Object storage (S3)</entry>
+              <entry>User-uploaded files, exports</entry>
+              <entry>N/A</entry>
+              <entry>1 hour</entry>
+              <entry>S3 versioning enabled. S3 CRR to secondary region. No backup workflow
+                needed; versioning provides per-object recovery. Regional failover switches
+                the R2 endpoint.</entry>
+            </row>
+            <row>
+              <entry>Cloudflare R2</entry>
+              <entry>Backup copies (Copy 3)</entry>
+              <entry>N/A — this IS the backup</entry>
+              <entry>N/A</entry>
+              <entry>R2 is the third copy in the three-two-one strategy. Used when both S3
+                copies are unavailable. No separate backup of R2 is required.</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="pitr-guidance">
+      <title>PostgreSQL Point-in-Time Recovery (PITR)</title>
+      <p>PITR allows recovery to any point in the transaction log, not just the most
+        recent backup file. It is appropriate when:</p>
+      <ul>
+        <li>The application processes payments, subscriptions, or financial transactions.</li>
+        <li>Write volume is high enough that an hour of lost transactions has significant
+          financial impact.</li>
+        <li>A data corruption event (bad migration, accidental delete) must be recoverable
+          to a specific moment before the corruption occurred.</li>
+      </ul>
+      <p><b>AWS RDS PITR</b>: Enable automated backups in the RDS console. Set the
+        backup retention period (7–35 days). PITR is available for any point within
+        the retention window. To restore:</p>
+      <codeblock xml:space="preserve"># AWS Console: RDS → Databases → [instance] → Actions → Restore to point in time
+# CLI equivalent:
+aws rds restore-db-instance-to-point-in-time \
+  --source-db-instance-identifier $PG_DBNAME \
+  --target-db-instance-identifier restore-target \
+  --restore-time "2026-05-24T03:00:00Z"</codeblock>
+      <p><b>Neon PITR</b>: Neon provides branch-based PITR. Create a branch at the
+        desired restore point:
+        <codeph>neon branches create --name restore-branch --parent main@2026-05-24T03:00:00Z</codeph>.
+        Use the branch connection string to validate before switching traffic.</p>
+      <p><b>Important</b>: PITR restores go to a new instance, not the existing production
+        database. Never overwrite the production database during a PITR restore. Validate
+        the restored instance first, then update <codeph>DATABASE_URL</codeph> and redeploy.</p>
+    </section>
+
+    <section id="immutability">
+      <title>Backup Immutability</title>
+      <p>For regulated deployments (Profile C) or when audit trail integrity is required,
+        enable S3 Object Lock on the backup bucket in Compliance mode. This prevents any
+        user, including the account root, from deleting or overwriting backup files during
+        the retention period.</p>
+      <codeblock xml:space="preserve"># Enable Object Lock when creating the bucket (cannot be added later)
+aws s3api create-bucket \
+  --bucket $BACKUP_BUCKET \
+  --object-lock-enabled-for-bucket \
+  --region $BACKUP_BUCKET_REGION
+
+# Set a default retention rule (30-day Compliance mode)
+aws s3api put-object-lock-configuration \
+  --bucket $BACKUP_BUCKET \
+  --object-lock-configuration '{
+    "ObjectLockEnabled": "Enabled",
+    "Rule": {
+      "DefaultRetention": {
+        "Mode": "COMPLIANCE",
+        "Days": 30
+      }
+    }
+  }'</codeblock>
+      <note type="caution">
+        <p>Object Lock in Compliance mode cannot be overridden even by AWS Support.
+          Set the retention period carefully. An incorrect retention period requires
+          waiting out the lock before correcting it.</p>
+      </note>
+    </section>
+
+    <section id="encryption-key-recovery">
+      <title>Encryption Key Recovery</title>
+      <p>Backups uploaded with <codeph>--sse aws:kms</codeph> are encrypted with the
+        specified KMS key. Key loss renders backups unreadable. Protect against key loss:</p>
+      <ol>
+        <li>Enable KMS key deletion protection: set a deletion waiting period of 30 days
+          (the maximum). Keys cannot be deleted immediately.</li>
+        <li>Never delete a KMS key while backups encrypted with it exist within the
+          retention window.</li>
+        <li>When rotating keys annually, keep the old key active until all backups
+          encrypted with it have expired and been deleted per the lifecycle policy.</li>
+        <li>Document the KMS key ARN in <codeph>runbook/environment-profile.md</codeph>
+          (the ARN is not a secret). Include it in the access review.</li>
+        <li>Grant KMS key access to a recovery IAM role that is separate from the
+          operational IAM role. Store the recovery role credentials in a hardware-backed
+          secrets manager (not GitHub Secrets).</li>
+      </ol>
+      <p><b>Cloud account lockout scenario</b>: If you lose access to the AWS account
+        (forgotten root credentials, MFA device loss, compromised account), contact
+        AWS Support immediately. Have the account ID, the email address registered to
+        the account, and a government ID available. The account recovery process can take
+        24–72 hours. The R2 backup copy is available independently of AWS account
+        access as a last resort.</p>
+    </section>
+
+  </refbody>
+
+  <related-links>
+    <link href="../patterns/reliability/c-p-automated-backup-sentinel.dita">
+      <linktext>Automated Backup Sentinel</linktext>
+    </link>
+    <link href="../patterns/reliability/c-p-three-two-one-backup.dita">
+      <linktext>Three-Two-One Backup</linktext>
+    </link>
+    <link href="../playbook/t-pb-backup-restore.dita">
+      <linktext>Backup and Restore Playbook</linktext>
+    </link>
+    <link href="r-routine-operations-calendar.dita">
+      <linktext>Routine Operations Calendar</linktext>
+    </link>
+  </related-links>
+
+</reference>

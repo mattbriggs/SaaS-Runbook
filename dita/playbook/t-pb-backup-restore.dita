@@ -20,16 +20,27 @@
     <prereq>
       <p>Before restoring from backup:</p>
       <ul>
-        <li>AWS CLI configured with access to the backup S3 bucket.</li>
+        <li>AWS CLI configured with access to <codeph>$BACKUP_BUCKET</codeph>
+          (from <codeph>runbook/environment-profile.md</codeph>).</li>
         <li>PostgreSQL client tools (<codeph>pg_dump</codeph>, <codeph>pg_restore</codeph>,
-          <codeph>psql</codeph>) available.</li>
-        <li>Neo4j admin tools (<codeph>neo4j-admin</codeph>) available.</li>
-        <li>The target database (restore destination) is identified. Never restore
-          directly into the production database without first confirming the backup is
-          valid.</li>
-        <li>For emergency restore: the incident issue is open and severity is assessed.
-          Notify any customers if downtime will exceed the SLA.</li>
+          <codeph>psql</codeph>) available locally or in a Docker container.</li>
+        <li>Neo4j admin tools (<codeph>neo4j-admin</codeph>) available if Neo4j restore
+          is required.</li>
+        <li>The restore target database is identified and is <b>not</b> the live
+          production database. Never restore directly into the production database
+          serving live traffic.</li>
+        <li>For emergency restore: the incident issue is open, severity is assessed, and
+          customers have been notified if downtime exceeds the P1 notification threshold
+          in <codeph>runbook/environment-profile.md</codeph>.</li>
+        <li>For restore drills: <codeph>runbook/restore-drill-log.md</codeph> is open and
+          ready to fill in.</li>
       </ul>
+      <note type="warning">
+        <p><b>Pre-restore gate</b>: Do not begin a production restore until you have
+          confirmed (1) the incident issue is open, (2) a restore target separate from
+          production is provisioned, and (3) the backup checksum has been verified.
+          Skipping verification has caused data corruption in past restore attempts.</p>
+      </note>
     </prereq>
 
     <context>
@@ -46,7 +57,7 @@
       <step>
         <cmd>Read the sentinel file to confirm the most recent successful backup.</cmd>
         <info>
-          <codeblock xml:space="preserve">aws s3 cp s3://MY_BACKUP_BUCKET/sentinel/postgres-prod.json - | python3 -c \
+          <codeblock xml:space="preserve">aws s3 cp s3://$BACKUP_BUCKET/sentinel/postgres-prod.json - | python3 -c \
   "import json,sys; d=json.load(sys.stdin); \
    print('Timestamp:', d['last_backup']); \
    print('Size:', d['size_bytes'], 'bytes'); \
@@ -58,7 +69,7 @@
       <step>
         <cmd>List the available backup files in S3.</cmd>
         <info>
-          <codeblock xml:space="preserve">aws s3 ls s3://MY_BACKUP_BUCKET/postgres/prod/ --recursive \
+          <codeblock xml:space="preserve">aws s3 ls s3://$BACKUP_BUCKET/postgres/prod/ --recursive \
   | sort -k1,2 | tail -10</codeblock>
           Note the filename of the most recent backup. The filename format is:
           <codeph>postgres-prod-YYYY-MM-DDTHH-MM-SS.dump</codeph>.</info>
@@ -66,7 +77,7 @@
       <step>
         <cmd>Download the backup file.</cmd>
         <info>
-          <codeblock xml:space="preserve">aws s3 cp s3://MY_BACKUP_BUCKET/postgres/prod/FILENAME.dump /tmp/FILENAME.dump</codeblock>
+          <codeblock xml:space="preserve">aws s3 cp s3://$BACKUP_BUCKET/postgres/prod/FILENAME.dump /tmp/FILENAME.dump</codeblock>
           If Copy 1 is unavailable, substitute the secondary region bucket URL
           (Copy 2) or the R2 endpoint (Copy 3).</info>
       </step>
@@ -191,15 +202,23 @@
     <postreq>
       <p>After completing a restore:</p>
       <ul>
-        <li>For a drill: drop the restore target database and document the drill
-          result (timing, any issues) in the
-          <xref href="../patterns/reliability/c-p-automated-backup-sentinel.dita">
-            Automated Backup Sentinel</xref> pattern's validation status.</li>
+        <li>For a drill: record all fields in <codeph>runbook/restore-drill-log.md</codeph>
+          (timing, checksum result, row counts, smoke test results, deviations).
+          Drop the restore target database after recording results.
+          Schedule the next drill date in the log.</li>
         <li>For disaster recovery: apply the
           <xref href="../patterns/incident/c-p-post-incident-runbook-update.dita">
-            Post-Incident Runbook Update</xref> pattern. Update these steps with
-          any deviations from the playbook.</li>
-        <li>Schedule the next restore drill: drills must occur at least quarterly.</li>
+            Post-Incident Runbook Update</xref> pattern. Record the event in
+          <codeph>runbook/restore-drill-log.md</codeph> as a "Disaster recovery
+          (actual incident)" entry. Update these playbook steps with any deviations
+          from the recorded procedure.</li>
+        <li>For environments with high-value transactions: review the
+          <xref href="../reference/r-rpo-rto-table.dita">RPO and RTO Table</xref>
+          to confirm whether PITR should be used instead of or alongside pg_dump
+          restores. PITR allows recovery to a specific pre-failure minute rather
+          than the most recent daily backup.</li>
+        <li>Schedule the next restore drill: monthly is recommended for paid customers;
+          quarterly is the minimum for all deployments.</li>
       </ul>
     </postreq>
 
