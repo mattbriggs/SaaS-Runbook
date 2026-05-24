@@ -1,0 +1,21 @@
+flowchart TD
+    Dev[Developer edits\nTerraform .tf files] --> PR[Open Pull Request\nto main branch]
+    PR --> Plan[GHA: terraform plan\nruns on PR open/update]
+    Plan --> Review{Operator reviews\nplan output in PR}
+    Review -->|Changes needed| Dev
+    Review -->|Plan approved| Merge[Merge PR to main]
+    Merge --> Apply[GHA: terraform apply\nruns on merge to main]
+    Apply --> State[State written to\nS3 backend with\nDynamoDB lock]
+    Apply --> Infra[Cloud resources\nprovisioned/updated]
+
+    subgraph Nightly["Nightly Drift Detection"]
+        Cron([Scheduled cron\n02:00 UTC]) --> DriftPlan[terraform plan]
+        DriftPlan --> Diff{Diff found?}
+        Diff -->|No drift| OK[No action]
+        Diff -->|Drift detected| Alert[Post to\n#ops-alerts]
+    end
+
+    Infra -.->|resource state| Nightly
+
+    style State fill:#2d4a6e,color:#fff
+    style Alert fill:#7a2a2a,color:#fff

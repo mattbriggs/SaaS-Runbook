@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glossentry PUBLIC "-//OASIS//DTD DITA Glossary Entry//EN" "glossentry.dtd">
+<glossentry id="g-wal">
+  <glossterm>WAL (Write-Ahead Log)</glossterm>
+  <glossdef>The PostgreSQL mechanism for durability and replication: every change to the
+    database is first written to the WAL before being applied to the data files. The WAL
+    is a sequential log of all database changes. It enables crash recovery (replay the
+    WAL from the last checkpoint), point-in-time recovery (replay the WAL to any moment
+    before the failure), and streaming replication (ship the WAL to a standby server
+    in near real-time).</glossdef>
+  <glossBody>
+    <glossUsage>Relevant in the Database Issues troubleshooting topic, specifically the
+      Disk Space Warning condition: WAL accumulation is one of the three common causes
+      of unexpected disk growth. WAL segments accumulate when WAL archiving is enabled
+      but the archiver process falls behind, or when a replication slot is held open
+      by a disconnected replica and prevents WAL segment recycling.</glossUsage>
+    <glossScopeNote>For a solo-developer SaaS using a managed PostgreSQL service (RDS,
+      Supabase, Neon), WAL management is handled by the provider. The operator should
+      understand WAL concepts for interpreting disk space warnings and for understanding
+      how point-in-time recovery works at the managed service level. Direct WAL
+      manipulation is not required and not recommended in this operational model.</glossScopeNote>
+  </glossBody>
+</glossentry>

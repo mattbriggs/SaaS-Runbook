@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
+<concept id="solution-lifecycle" outputclass="process">
+  <title>Solution Lifecycle</title>
+  <shortdesc>The five stages a solo SaaS operation passes through from initial setup to
+    mature operations, and the patterns and governance activities appropriate to each
+    stage.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="process"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <conbody>
+
+    <section id="overview">
+      <title>Overview</title>
+      <p>A SaaS operation evolves through predictable stages. Each stage introduces new
+        operational concerns and requires new patterns to be implemented. Understanding
+        the current stage helps the operator prioritize which patterns to implement next
+        and avoid over-engineering patterns that are not yet needed.</p>
+      <image href="../../diagrams/png/d-solution-lifecycle.png"
+        alt="Solution lifecycle diagram showing five stages from Setup to Mature Operations"/>
+      <p>The diagram shows the five stages as a horizontal timeline. Each stage is labeled
+        with its defining characteristic and the primary patterns that should be implemented
+        in that stage. Arrows between stages indicate progression. The diagram also shows
+        which governance activities (quarterly audit, restore drill, pattern review)
+        recur throughout the lifecycle.</p>
+    </section>
+
+    <section id="stage-1-setup">
+      <title>Stage 1: Setup</title>
+      <p><b>Defining characteristic</b>: No paying customers. The primary goal is to
+        establish the infrastructure and pipeline foundation before the product reaches
+        production.</p>
+      <p><b>Duration</b>: 1–4 weeks.</p>
+      <p><b>Patterns to implement in this stage</b>:</p>
+      <ul>
+        <li>All Infrastructure layer patterns (Managed Service First, Container-First,
+          IaC, Secrets Per Environment)</li>
+        <li>All CI/CD layer patterns (Branch Per Environment, Zero-Touch Deployment,
+          Idempotent Migration)</li>
+        <li>Health-Check-Driven Recovery</li>
+      </ul>
+      <p><b>Governance activities</b>: None yet. The operator is in build mode.</p>
+      <p><b>Deferred patterns</b>: Reliability backup patterns, full observability, and
+        incident response are deferred until Stage 2. Deferring them here is acceptable
+        because there are no paying customers to be affected by downtime or data
+        loss.</p>
+    </section>
+
+    <section id="stage-2-pre-production">
+      <title>Stage 2: Pre-Production</title>
+      <p><b>Defining characteristic</b>: Beta customers or early-access users. The product
+        is close to production-ready but not yet charging. The operator must establish
+        reliability and observability before the first paying customer.</p>
+      <p><b>Duration</b>: 2–8 weeks.</p>
+      <p><b>Patterns to implement in this stage</b>:</p>
+      <ul>
+        <li>Three-Two-One Backup and Automated Backup Sentinel</li>
+        <li>External Monitoring Anchor and Single-Channel Alert Aggregation</li>
+        <li>Structured Log Correlation</li>
+        <li>AI-Assisted Triage and Structured Incident Response setup
+          (template and drill)</li>
+        <li>Preview Environment Gate</li>
+      </ul>
+      <p><b>Governance activities</b>: First restore drill. Document all runbook topics.
+        Review backup sentinel output.</p>
+    </section>
+
+    <section id="stage-3-early-production">
+      <title>Stage 3: Early Production</title>
+      <p><b>Defining characteristic</b>: Paying customers. The product charges for access.
+        Data loss, extended downtime, and payment failures have direct financial and
+        reputational consequences. All 20 patterns should be in place or explicitly
+        deferred with documented rationale.</p>
+      <p><b>Duration</b>: 3–12 months.</p>
+      <p><b>Patterns to implement in this stage</b>:</p>
+      <ul>
+        <li>All Integration layer patterns (Credential Isolation, Payment API Idempotency,
+          Webhook Signature Verification)</li>
+        <li>Post-Incident Runbook Update (begins being applied after the first
+          incident)</li>
+      </ul>
+      <p><b>Governance activities</b>: Quarterly runbook audit. Monthly restore drill
+        (increased frequency from quarterly as revenue risk increases). Post-incident
+        updates after every P1 and P2 incident.</p>
+      <p><b>New concerns at this stage</b>: PCI compliance (if processing payments),
+        GDPR/data privacy (if serving EU customers), SLA commitments, and status
+        page management.</p>
+    </section>
+
+    <section id="stage-4-growth">
+      <title>Stage 4: Growth</title>
+      <p><b>Defining characteristic</b>: Significant revenue and user base. The system
+        is under meaningful load. The solo operator's time is increasingly split between
+        product development and operations. Automation quality determines whether
+        operations can scale without adding headcount.</p>
+      <p><b>Duration</b>: Ongoing.</p>
+      <p><b>Primary concerns at this stage</b>:</p>
+      <ul>
+        <li>Pattern library expansion: new patterns emerge from recurring operational
+          problems that are not covered by the existing library.</li>
+        <li>Automation quality: any remaining manual operations become high-risk as
+          load increases. Identify and automate or document all manual steps.</li>
+        <li>Cost optimization: managed service costs may become significant. Revisit
+          Managed Service First decisions and apply the cost-at-scale criterion.</li>
+        <li>Operational handoff readiness: the operator may begin working with a
+          part-time contractor or consultant. The runbook must be complete enough for
+          a new person to operate the system with limited guidance.</li>
+      </ul>
+      <p><b>Governance activities</b>: Quarterly pattern library review. Annual stack
+        review (are all managed service selections still appropriate at current scale?).
+        Runbook handoff test (have someone unfamiliar follow the playbooks and report
+        gaps).</p>
+    </section>
+
+    <section id="stage-5-mature">
+      <title>Stage 5: Mature Operations</title>
+      <p><b>Defining characteristic</b>: The system operates within defined parameters
+        with predictable failure modes. The operator has run multiple incidents and
+        the runbook reflects real operational experience. The pattern library is
+        stable: new patterns are added rarely and only after careful validation.</p>
+      <p><b>Primary concerns at this stage</b>:</p>
+      <ul>
+        <li>Pattern retirement: outdated patterns (for example, a pattern for a service
+          that has been migrated away from) should be retired using the Pattern
+          Lifecycle.</li>
+        <li>Library version management: as the stack evolves, patterns must be updated
+          to reflect new tool versions and new best practices.</li>
+        <li>Scaling the operator model: if the product's success requires adding
+          engineering capacity, the pattern library becomes the foundation for a
+          team runbook.</li>
+      </ul>
+      <p><b>Governance activities</b>: Annual full library review. Quarterly restore
+        drills. Biannual managed service contract reviews.</p>
+    </section>
+
+    <section id="lifecycle-governance">
+      <title>Recurring Governance Activities</title>
+      <table>
+        <tgroup cols="4">
+          <colspec colname="c1" colwidth="25*"/>
+          <colspec colname="c2" colwidth="15*"/>
+          <colspec colname="c3" colwidth="30*"/>
+          <colspec colname="c4" colwidth="30*"/>
+          <thead>
+            <row>
+              <entry>Activity</entry>
+              <entry>Frequency</entry>
+              <entry>What to review</entry>
+              <entry>Output</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Restore drill</entry>
+              <entry>Quarterly (monthly in Stage 3)</entry>
+              <entry>Restore from most recent backup to a test environment.
+                Verify row counts and application health.</entry>
+              <entry>Drill result note in backup sentinel validation status.
+                Updated restore steps if deviations found.</entry>
+            </row>
+            <row>
+              <entry>Runbook audit</entry>
+              <entry>Quarterly</entry>
+              <entry>Review all DITA topics for accuracy. Check for topics not
+                updated since the last audit. Review alert thresholds against
+                current baseline metrics.</entry>
+              <entry>Updated topics. Deprecated sections removed.
+                Draft-comment tags added to uncertain sections.</entry>
+            </row>
+            <row>
+              <entry>Credential rotation</entry>
+              <entry>Per credential inventory schedule (90–180 days)</entry>
+              <entry>Rotate all credentials per the inventory document.
+                Update GitHub Environment secrets.</entry>
+              <entry>Updated credential inventory with new rotation dates.</entry>
+            </row>
+            <row>
+              <entry>Pattern library review</entry>
+              <entry>Annually (quarterly in Stage 4)</entry>
+              <entry>Review all patterns for continued relevance. Identify draft
+                patterns ready for promotion. Identify active patterns ready
+                for retirement.</entry>
+              <entry>Updated pattern maturity levels. New promoted patterns.
+                Retired pattern topics deprecated.</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+  </conbody>
+
+  <related-links>
+    <link href="c-pattern-lifecycle.dita">
+      <linktext>Pattern Lifecycle</linktext>
+    </link>
+    <link href="../grammar/c-grammar-sequences.dita">
+      <linktext>Pattern Sequences</linktext>
+    </link>
+  </related-links>
+
+</concept>

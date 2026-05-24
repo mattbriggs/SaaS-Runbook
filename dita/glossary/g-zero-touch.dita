@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glossentry PUBLIC "-//OASIS//DTD DITA Glossary Entry//EN" "glossentry.dtd">
+<glossentry id="g-zero-touch">
+  <glossterm>Zero-Touch Deployment</glossterm>
+  <glossdef>A deployment model in which every change to the production system is applied
+    exclusively through the automated CI/CD pipeline, with no manual operator access to
+    production servers, no direct database modifications outside of managed migrations,
+    and no SSH sessions to production hosts during normal operations. "Zero touch" means
+    the operator's hands do not directly touch production: the commit is the deployment
+    trigger, and the pipeline handles all subsequent steps.</glossdef>
+  <glossBody>
+    <glossUsage>The Zero-Touch Deployment pattern defines the five-stage pipeline
+    (test → build → migrate → deploy → smoke) that implements this model. The
+    pattern explicitly lists the three exceptions that are not covered by zero-touch:
+    (1) emergency manual rollback when the pipeline itself is broken; (2) manual database
+    intervention when a migration has partially applied; (3) secret rotation after a
+    credential compromise. These exceptions are covered by playbook procedures rather
+    than automated pipeline steps.</glossUsage>
+    <glossScopeNote>Zero-touch deployment eliminates the class of incidents caused by
+      manual operator error on production servers (wrong command, wrong environment,
+      missing step). It does not eliminate incidents caused by code errors in the
+      deployed application — those are addressed by the smoke test stage, rollback
+      workflow, and the Structured Incident Response pattern.</glossScopeNote>
+  </glossBody>
+</glossentry>

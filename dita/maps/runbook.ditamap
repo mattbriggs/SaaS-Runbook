@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE map PUBLIC "-//OASIS//DTD DITA Map//EN" "map.dtd">
+<map>
+  <title>Solo SaaS Operations Pattern Library</title>
+  <topicmeta>
+    <shortdesc>A Christopher Alexander–style pattern library for operating a solo-developer SaaS
+      on a FastAPI / Astro / PostgreSQL / Neo4j / GitHub Actions stack with AI-assisted
+      operations.</shortdesc>
+    <author>Generated from Solo SaaS Operations Runbook Research Plan</author>
+    <critdates>
+      <created date="2026-05-23"/>
+      <revised modified="2026-05-23"/>
+    </critdates>
+  </topicmeta>
+
+  <!-- ============================================================ -->
+  <!-- Part 1 – Pattern Library Overview                            -->
+  <!-- ============================================================ -->
+  <topicgroup>
+    <topicmeta><navtitle>Pattern Library</navtitle></topicmeta>
+    <topicref href="../patterns/overview/c-pattern-library-overview.dita" type="concept"/>
+    <topicref href="../patterns/overview/c-pattern-library-principles.dita" type="concept"/>
+  </topicgroup>
+
+  <!-- ============================================================ -->
+  <!-- Part 2 – Patterns                                            -->
+  <!-- ============================================================ -->
+  <topicgroup>
+    <topicmeta><navtitle>Patterns</navtitle></topicmeta>
+
+    <!-- Infrastructure layer -->
+    <topicgroup>
+      <topicmeta><navtitle>Infrastructure Patterns</navtitle></topicmeta>
+      <topicref href="../patterns/infrastructure/c-p-managed-service-first.dita" type="concept"/>
+      <topicref href="../patterns/infrastructure/c-p-container-first.dita"        type="concept"/>
+      <topicref href="../patterns/infrastructure/c-p-infrastructure-as-code.dita" type="concept"/>
+      <topicref href="../patterns/infrastructure/c-p-secrets-per-environment.dita" type="concept"/>
+    </topicgroup>
+
+    <!-- CI/CD layer -->
+    <topicgroup>
+      <topicmeta><navtitle>CI/CD Patterns</navtitle></topicmeta>
+      <topicref href="../patterns/cicd/c-p-branch-per-environment.dita"    type="concept"/>
+      <topicref href="../patterns/cicd/c-p-zero-touch-deployment.dita"     type="concept"/>
+      <topicref href="../patterns/cicd/c-p-preview-environment-gate.dita"  type="concept"/>
+      <topicref href="../patterns/cicd/c-p-idempotent-migration.dita"      type="concept"/>
+    </topicgroup>
+
+    <!-- Reliability layer -->
+    <topicgroup>
+      <topicmeta><navtitle>Reliability Patterns</navtitle></topicmeta>
+      <topicref href="../patterns/reliability/c-p-health-check-recovery.dita"       type="concept"/>
+      <topicref href="../patterns/reliability/c-p-automated-backup-sentinel.dita"   type="concept"/>
+      <topicref href="../patterns/reliability/c-p-three-two-one-backup.dita"        type="concept"/>
+    </topicgroup>
+
+    <!-- Observability layer -->
+    <topicgroup>
+      <topicmeta><navtitle>Observability Patterns</navtitle></topicmeta>
+      <topicref href="../patterns/observability/c-p-single-channel-alert.dita"       type="concept"/>
+      <topicref href="../patterns/observability/c-p-external-monitoring-anchor.dita" type="concept"/>
+      <topicref href="../patterns/observability/c-p-structured-log-correlation.dita" type="concept"/>
+    </topicgroup>
+
+    <!-- Incident-response layer -->
+    <topicgroup>
+      <topicmeta><navtitle>Incident-Response Patterns</navtitle></topicmeta>
+      <topicref href="../patterns/incident/c-p-ai-assisted-triage.dita"            type="concept"/>
+      <topicref href="../patterns/incident/c-p-structured-incident-response.dita"  type="concept"/>
+      <topicref href="../patterns/incident/c-p-post-incident-runbook-update.dita"  type="concept"/>
+    </topicgroup>
+
+    <!-- Integration layer -->
+    <topicgroup>
+      <topicmeta><navtitle>Integration Patterns</navtitle></topicmeta>
+      <topicref href="../patterns/integration/c-p-payment-api-idempotency.dita"          type="concept"/>
+      <topicref href="../patterns/integration/c-p-webhook-signature-verification.dita"   type="concept"/>
+      <topicref href="../patterns/integration/c-p-credential-isolation.dita"             type="concept"/>
+    </topicgroup>
+  </topicgroup>
+
+  <!-- ============================================================ -->
+  <!-- Part 3 – Pattern Grammar                                     -->
+  <!-- ============================================================ -->
+  <topicgroup>
+    <topicmeta><navtitle>Pattern Grammar</navtitle></topicmeta>
+    <topicref href="../grammar/c-grammar-overview.dita"   type="concept"/>
+    <topicref href="../grammar/c-grammar-layers.dita"     type="concept"/>
+    <topicref href="../grammar/c-grammar-sequences.dita"  type="concept"/>
+    <topicref href="../grammar/r-grammar-reference.dita"  type="reference"/>
+  </topicgroup>
+
+  <!-- ============================================================ -->
+  <!-- Part 4 – Solution Playbook                                   -->
+  <!-- ============================================================ -->
+  <topicgroup>
+    <topicmeta><navtitle>Solution Playbook</navtitle></topicmeta>
+    <topicref href="../playbook/c-playbook-overview.dita"          type="concept"/>
+    <topicref href="../playbook/t-pb-initial-stack-setup.dita"     type="task"/>
+    <topicref href="../playbook/t-pb-production-deployment.dita"   type="task"/>
+    <topicref href="../playbook/t-pb-incident-response.dita"       type="task"/>
+    <topicref href="../playbook/t-pb-backup-restore.dita"          type="task"/>
+    <topicref href="../playbook/t-pb-integration-onboarding.dita"  type="task"/>
+  </topicgroup>
+
+  <!-- ============================================================ -->
+  <!-- Part 5 – Lifecycles                                          -->
+  <!-- ============================================================ -->
+  <topicgroup>
+    <topicmeta><navtitle>Lifecycles</navtitle></topicmeta>
+    <topicref href="../lifecycle/c-solution-lifecycle.dita" type="concept"/>
+    <topicref href="../lifecycle/c-pattern-lifecycle.dita"  type="concept"/>
+  </topicgroup>
+
+  <!-- ============================================================ -->
+  <!-- Part 6 – Troubleshooting                                     -->
+  <!-- ============================================================ -->
+  <topicgroup>
+    <topicmeta><navtitle>Troubleshooting</navtitle></topicmeta>
+    <topicref href="../troubleshooting/ts-deployment-failures.dita" type="troubleshooting"/>
+    <topicref href="../troubleshooting/ts-database-issues.dita"     type="troubleshooting"/>
+    <topicref href="../troubleshooting/ts-monitoring-gaps.dita"     type="troubleshooting"/>
+  </topicgroup>
+
+  <!-- ============================================================ -->
+  <!-- Part 7 – Glossary                                            -->
+  <!-- ============================================================ -->
+  <topicgroup>
+    <topicmeta><navtitle>Glossary</navtitle></topicmeta>
+    <topicref href="../glossary/g-automation.dita"           type="glossentry"/>
+    <topicref href="../glossary/g-canary-deployment.dita"    type="glossentry"/>
+    <topicref href="../glossary/g-ci-cd.dita"                type="glossentry"/>
+    <topicref href="../glossary/g-container.dita"            type="glossentry"/>
+    <topicref href="../glossary/g-iac.dita"                  type="glossentry"/>
+    <topicref href="../glossary/g-idempotency.dita"          type="glossentry"/>
+    <topicref href="../glossary/g-managed-service.dita"      type="glossentry"/>
+    <topicref href="../glossary/g-mttr.dita"                 type="glossentry"/>
+    <topicref href="../glossary/g-pattern.dita"              type="glossentry"/>
+    <topicref href="../glossary/g-rpo-rto.dita"              type="glossentry"/>
+    <topicref href="../glossary/g-runbook.dita"              type="glossentry"/>
+    <topicref href="../glossary/g-three-two-one.dita"        type="glossentry"/>
+    <topicref href="../glossary/g-wal.dita"                  type="glossentry"/>
+    <topicref href="../glossary/g-webhook.dita"              type="glossentry"/>
+    <topicref href="../glossary/g-zero-touch.dita"           type="glossentry"/>
+  </topicgroup>
+
+</map>

@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE task PUBLIC "-//OASIS//DTD DITA General Task//EN" "generalTask.dtd">
+<task id="pb-incident-response" outputclass="procedure">
+  <title>Incident Response Playbook</title>
+  <shortdesc>Respond to a production incident from initial alert through resolution,
+    applying the four-phase Structured Incident Response process and the AI-Assisted
+    Triage pattern.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="procedure"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+      <othermeta name="pattern-sequences" content="Incident Response Sequence"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <taskbody>
+
+    <prereq>
+      <p>This playbook requires:</p>
+      <ul>
+        <li>Access to <codeph>#ops-alerts</codeph> Slack channel.</li>
+        <li>Access to the GitHub repository (incident issue creation).</li>
+        <li>Access to Datadog Logs for log queries.</li>
+        <li>Access to an AI assistant (Claude or equivalent).</li>
+        <li>The triage prompt template at
+          <codeph>runbook/triage-prompt-template.md</codeph>.</li>
+      </ul>
+    </prereq>
+
+    <context>
+      <p>This playbook implements the
+        <xref href="../patterns/incident/c-p-structured-incident-response.dita">Structured
+          Incident Response</xref> pattern. Apply it to every alert that appears in
+        <codeph>#ops-alerts</codeph>. Scale the depth of each phase to the severity:
+        P1 (service down) warrants full execution; P3 (minor degradation) may be
+        compressed into a two-line Slack note.</p>
+    </context>
+
+    <steps>
+      <stepsection>Phase 1: Detect (target: &lt;5 minutes from alert)</stepsection>
+      <step>
+        <cmd>Acknowledge the alert in <codeph>#ops-alerts</codeph> by adding a
+          :eyes: reaction to the alert message.</cmd>
+        <info>This signals awareness. For a solo operator, this step is for your own
+          record-keeping: add the reaction even when alone.</info>
+      </step>
+      <step>
+        <cmd>Open a GitHub issue using the incident issue template. Title format:
+          <codeph>INCIDENT [YYYY-MM-DD HH:MM UTC] [SERVICE] P[SEVERITY]</codeph>.
+        </cmd>
+        <info>Example: <codeph>INCIDENT 2026-05-23 02:14 UTC API P1 — 503 errors</codeph>.
+          The issue is the authoritative incident record. All observations and
+          actions must be recorded here.</info>
+      </step>
+      <step>
+        <cmd>Assess severity. Record in the incident issue Detect section.</cmd>
+        <info>
+          <ul>
+            <li><b>P1</b>: The service is down or payment processing is failing.
+              Customers are affected now.</li>
+            <li><b>P2</b>: The service is degraded (elevated errors, slow responses).
+              Some customers are affected.</li>
+            <li><b>P3</b>: A non-customer-facing function is failing (backups, monitoring,
+              internal jobs).</li>
+          </ul>
+        </info>
+      </step>
+
+      <stepsection>Phase 2: Triage (target: &lt;15 min for P1, &lt;30 min for P2)</stepsection>
+      <step>
+        <cmd>Open the triage prompt template at
+          <codeph>runbook/triage-prompt-template.md</codeph>.</cmd>
+      </step>
+      <step>
+        <cmd>Fill in the template fields:</cmd>
+        <info>
+          <ul>
+            <li><b>Alert text</b>: Copy from <codeph>#ops-alerts</codeph>.</li>
+            <li><b>Recent deployments</b>: Copy the last 3 deployment commit SHAs and
+              messages from the GitHub Actions run history.</li>
+            <li><b>Log evidence</b>: In Datadog Logs, filter by service name and the
+              5-minute window around the alert. Export 5–10 relevant log events as JSON.
+              Sanitize: remove any customer email, user ID, or payment card data.</li>
+          </ul>
+        </info>
+      </step>
+      <step>
+        <cmd>Submit the filled template to the AI assistant. Record the hypotheses in
+          the incident issue Triage section.</cmd>
+      </step>
+      <step>
+        <cmd>Evaluate each AI hypothesis against your knowledge of the system. Mark
+          each as Plausible, Unlikely, or Ruled Out.</cmd>
+      </step>
+      <step>
+        <cmd>Execute the investigation steps for the top Plausible hypothesis. Record
+          findings in the incident issue.</cmd>
+        <info>Common investigation commands:
+          <codeblock xml:space="preserve"># Check container status
+docker ps -a  # or: fly status --app your-app-production
+
+# Check recent application logs
+fly logs --app your-app-production | tail -100
+
+# Check database connectivity
+psql "$DATABASE_URL" -c "SELECT 1;"
+
+# Check Neo4j connectivity
+echo "RETURN 1;" | cypher-shell -a "$NEO4J_URI" -u neo4j -p "$NEO4J_PASSWORD"
+
+# Check Alembic migration status
+alembic current
+
+# Check recent GitHub Actions runs
+gh run list --branch main --limit 5</codeblock>
+        </info>
+      </step>
+      <step>
+        <cmd>If findings contradict all hypotheses, update the AI prompt with the
+          new evidence and request revised hypotheses. Repeat steps 6–7.</cmd>
+      </step>
+
+      <stepsection>Phase 3: Mitigate</stepsection>
+      <step>
+        <cmd>Identify the minimum change required to restore service.</cmd>
+        <info>The minimum change is usually one of:
+          <ul>
+            <li>Rollback to the previous image tag (trigger the Rollback workflow).</li>
+            <li>Restart the service container (<codeph>fly restart</codeph> or ECS
+              task replacement).</li>
+            <li>Correct an environment variable or secret (via GitHub Environment
+              settings, then redeploy).</li>
+            <li>Scale up a resource (database connection pool size, memory
+              limit).</li>
+          </ul>
+        </info>
+      </step>
+      <step>
+        <cmd>If the mitigation involves a database operation, verify a backup exists
+          before proceeding.</cmd>
+        <info>
+          <codeblock xml:space="preserve">aws s3 cp s3://BACKUP_BUCKET/sentinel/postgres-prod.json - | python3 -c \
+  "import json,sys; d=json.load(sys.stdin); print('Last backup:', d['last_backup'])"</codeblock>
+        </info>
+      </step>
+      <step>
+        <cmd>Execute the mitigation. Record each action and its result in the incident
+          issue with a timestamp.</cmd>
+      </step>
+      <step>
+        <cmd>Verify service restoration using the health endpoint and the Datadog
+          dashboard.</cmd>
+        <info>
+          <codeblock xml:space="preserve">curl -s https://api.example.com/health/ready
+# Expected: {"status": "ready"}</codeblock>
+          Also confirm in Datadog: error rate returning to baseline, request latency
+          returning to normal p99.</info>
+      </step>
+
+      <stepsection>Phase 4: Resolve (after 15 min stable monitoring)</stepsection>
+      <step>
+        <cmd>Monitor <codeph>#ops-alerts</codeph> and the Datadog dashboard for
+          15 minutes after mitigation is confirmed.</cmd>
+      </step>
+      <step>
+        <cmd>If stable, close the GitHub incident issue. Add a resolution summary
+          to the Resolve section: root cause, mitigation applied, time to
+          restore.</cmd>
+      </step>
+      <step>
+        <cmd>Create a follow-up task for the permanent fix if the mitigation was a
+          rollback or workaround.</cmd>
+      </step>
+      <step>
+        <cmd>Apply the
+          <xref href="../patterns/incident/c-p-post-incident-runbook-update.dita">
+            Post-Incident Runbook Update</xref> pattern within 24 hours.</cmd>
+      </step>
+    </steps>
+
+    <result>
+      <p>The incident is resolved, the service is stable, the incident record is
+        complete, and a follow-up task is created for any permanent fix. The runbook
+        is updated within 24 hours with the specific resolution steps.</p>
+    </result>
+
+  </taskbody>
+
+  <related-links>
+    <link href="../patterns/incident/c-p-structured-incident-response.dita">
+      <linktext>Structured Incident Response</linktext>
+    </link>
+    <link href="../patterns/incident/c-p-ai-assisted-triage.dita">
+      <linktext>AI-Assisted Triage</linktext>
+    </link>
+    <link href="t-pb-backup-restore.dita">
+      <linktext>Backup and Restore Playbook</linktext>
+    </link>
+  </related-links>
+
+</task>

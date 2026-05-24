@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glossentry PUBLIC "-//OASIS//DTD DITA Glossary Entry//EN" "glossentry.dtd">
+<glossentry id="g-idempotency">
+  <glossterm>Idempotency</glossterm>
+  <glossdef>The property of an operation that produces the same result whether it is
+    executed once or multiple times against the same input. An idempotent operation
+    can be safely retried on failure without side effects such as duplicate records,
+    duplicate charges, or inconsistent state. Idempotency is a correctness property,
+    not a performance property: an idempotent operation may be slower on retries due
+    to duplicate-detection checks, but it will not produce incorrect outcomes.</glossdef>
+  <glossBody>
+    <glossUsage>Applied in two patterns in this library: (1) Idempotent Migration — database
+      schema changes use <codeph>IF NOT EXISTS</codeph> guards so that re-running a
+      migration does not fail; (2) Payment API Idempotency — Stripe API calls carry a
+      deterministic idempotency key derived from the order ID so that network retries do
+      not create duplicate charges.</glossUsage>
+    <glossScopeNote>Idempotency in database migrations is enforced at the DDL level (Alembic
+      ops with <codeph>if_not_exists=True</codeph>). Idempotency in API calls is enforced
+      at the application level (idempotency key generation and storage). These are
+      independent mechanisms and must each be implemented.</glossScopeNote>
+  </glossBody>
+</glossentry>

@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE troubleshooting PUBLIC "-//OASIS//DTD DITA Troubleshooting//EN" "troubleshooting.dtd">
+<troubleshooting id="ts-database-issues" outputclass="troubleshooting">
+  <title>Database Issues</title>
+  <shortdesc>Diagnose and resolve PostgreSQL and Neo4j operational failures including
+    connection pool exhaustion, replication lag, backup failures, and query
+    performance degradation.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="procedure"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <troublebody>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>PostgreSQL: Connection Pool Exhaustion</title>
+      <p>The FastAPI application returns 500 errors with log messages containing
+        <codeph>too many clients</codeph> or
+        <codeph>QueuePool limit of size X overflow Y reached</codeph>. The
+        Datadog dashboard shows database connection count at or near the
+        maximum.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>The SQLAlchemy connection pool size is too small for the current request
+          concurrency, or connections are not being released (for example, a slow
+          query holding a connection while other requests queue). The default
+          SQLAlchemy pool size is 5, which is typically too small for a production
+          FastAPI application under load.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Check current connection count in PostgreSQL:
+              <codeblock xml:space="preserve">psql "$DATABASE_URL" -c \
+  "SELECT count(*), state FROM pg_stat_activity GROUP BY state;"</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>Identify long-running queries holding connections:
+              <codeblock xml:space="preserve">psql "$DATABASE_URL" -c \
+  "SELECT pid, now() - pg_stat_activity.query_start AS duration, query, state
+   FROM pg_stat_activity
+   WHERE (now() - pg_stat_activity.query_start) > interval '30 seconds';"</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>To immediately relieve pressure, terminate idle connections:
+              <codeblock xml:space="preserve">psql "$DATABASE_URL" -c \
+  "SELECT pg_terminate_backend(pid)
+   FROM pg_stat_activity
+   WHERE state = 'idle' AND query_start &lt; now() - interval '5 minutes';"</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>Increase the pool size in the <codeph>DATABASE_URL</codeph>
+              connection string by adding pool parameters:
+              <codeblock xml:space="preserve">DATABASE_URL=postgresql+asyncpg://user:pass@host/db?pool_size=20&amp;max_overflow=10</codeblock>
+              Update the GitHub Environment secret and redeploy.</cmd>
+          </step>
+          <step>
+            <cmd>For a managed RDS instance, also increase the
+              <codeph>max_connections</codeph> parameter in the RDS parameter
+              group if the new pool size exceeds the database's connection limit.</cmd>
+          </step>
+          <step>
+            <cmd>Add a Datadog alert for connection pool usage above 80% to detect
+              this condition earlier in future.</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>PostgreSQL: Disk Space Warning</title>
+      <p>Datadog alerts on high disk usage for the PostgreSQL instance (above 80%).
+        Or the database throws
+        <codeph>could not extend file: No space left on device</codeph>.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>Common causes: (1) table bloat from high-volume updates or deletes without
+          vacuuming; (2) WAL accumulation (especially if WAL archiving is enabled but
+          the archiver is behind); (3) unexpected data growth from a misconfigured
+          insert loop or log table that is not being purged.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Identify the largest tables and their bloat:
+              <codeblock xml:space="preserve">psql "$DATABASE_URL" -c \
+  "SELECT schemaname, tablename, pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename))
+   FROM pg_tables ORDER BY pg_total_relation_size(schemaname||'.'||tablename) DESC LIMIT 10;"</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>Run VACUUM on the largest bloated tables:
+              <codeblock xml:space="preserve">psql "$DATABASE_URL" -c "VACUUM ANALYZE large_table_name;"</codeblock>
+              Use <codeph>VACUUM FULL</codeph> only during a maintenance window
+              as it takes an exclusive lock.</cmd>
+          </step>
+          <step>
+            <cmd>For an immediate emergency, increase the RDS disk size via the
+              AWS console (the Managed Service First pattern means disk scaling
+              is a console click, not a server operation).</cmd>
+          </step>
+          <step>
+            <cmd>Identify and truncate or archive any unexpected high-growth tables
+              (log tables, event tables). Add a data retention job to prune rows
+              older than the retention period.</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>PostgreSQL: Slow Queries</title>
+      <p>Datadog shows high p99 database query latency. Application response times
+        are elevated. No connection pool exhaustion is present.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>A query is missing an index, a recent data volume increase has made an
+          existing index inefficient, or an autovacuum job is running on a large table
+          during peak hours.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Enable <codeph>pg_stat_statements</codeph> and find the slowest
+              queries:
+              <codeblock xml:space="preserve">psql "$DATABASE_URL" -c \
+  "SELECT query, calls, total_exec_time/calls AS avg_ms, rows/calls AS avg_rows
+   FROM pg_stat_statements
+   ORDER BY avg_ms DESC LIMIT 10;"</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>Run <codeph>EXPLAIN ANALYZE</codeph> on the slowest query to
+              identify sequential scans:
+              <codeblock xml:space="preserve">psql "$DATABASE_URL" -c "EXPLAIN ANALYZE SELECT ..."</codeblock>
+              A sequential scan on a large table is a strong indicator of a
+              missing index.</cmd>
+          </step>
+          <step>
+            <cmd>Add the missing index using a concurrent build to avoid locking
+              the table:
+              <codeblock xml:space="preserve">psql "$DATABASE_URL" -c \
+  "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_table_column ON table(column);"</codeblock>
+              Add this as an Alembic migration so it is permanent.</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Neo4j: Connection Refused or Auth Failure</title>
+      <p>The FastAPI application logs show
+        <codeph>ServiceUnavailable: Unable to retrieve routing information</codeph>
+        or <codeph>AuthError</codeph> for Neo4j connections.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>For connection refused: the Neo4j instance is stopped, crashed, or the
+          network path from the application host to Neo4j is blocked. For auth
+          failure: the Neo4j password was rotated without updating the GitHub
+          Environment secret, or the secret was updated but the application was
+          not redeployed to pick up the new value.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Verify the Neo4j instance is running. For Neo4j Aura: check the
+              Aura console for instance status. For Docker: check
+              <codeph>docker ps</codeph>.</cmd>
+          </step>
+          <step>
+            <cmd>Test connectivity from the application host to Neo4j:
+              <codeblock xml:space="preserve">fly ssh console --app your-app -C \
+  "python3 -c \"from neo4j import GraphDatabase; \
+   d = GraphDatabase.driver(os.environ['NEO4J_URI'], auth=('neo4j', os.environ['NEO4J_PASSWORD'])); \
+   d.verify_connectivity(); print('OK')\""</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>If credentials are incorrect, update the <codeph>NEO4J_URI</codeph>
+              secret in the production GitHub Environment and redeploy. The URI
+              format for Neo4j Aura includes credentials:
+              <codeph>neo4j+s://user:pass@host</codeph>.</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Backup Sentinel: Last Backup Is Stale</title>
+      <p>The monitoring check shows the sentinel file's <codeph>last_backup</codeph>
+        timestamp is older than the defined RPO threshold. No backup failure alert
+        was received.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>The GitHub Actions scheduled workflow stopped running. This can happen if:
+          (1) the repository was inactive for 60 days (GitHub disables scheduled
+          workflows on inactive repositories); (2) the workflow YAML has a syntax
+          error introduced by a recent edit; (3) GitHub Actions is experiencing
+          a service outage.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Navigate to the GitHub Actions tab and look for the backup workflow.
+              Check if the workflow is enabled (workflows can be disabled manually
+              via the GitHub UI).</cmd>
+          </step>
+          <step>
+            <cmd>Check the workflow's recent run history. If no runs appear for
+              longer than the scheduled interval, re-enable the workflow by clicking
+              "Enable workflow" in the GitHub Actions UI.</cmd>
+          </step>
+          <step>
+            <cmd>Trigger a manual run of the backup workflow immediately: Actions →
+              Backup workflow → Run workflow.</cmd>
+          </step>
+          <step>
+            <cmd>After the manual run completes, verify the sentinel file is
+              updated:
+              <codeblock xml:space="preserve">aws s3 cp s3://BACKUP_BUCKET/sentinel/postgres-prod.json -</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>Add a monitoring check that alerts when the sentinel file is older
+              than RPO + 1 hour. Route the alert to <codeph>#ops-alerts</codeph>
+              so future stale backup conditions trigger an immediate alert rather
+              than being noticed during a quarterly audit.</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+  </troublebody>
+
+  <related-links>
+    <link href="../patterns/reliability/c-p-automated-backup-sentinel.dita">
+      <linktext>Automated Backup Sentinel</linktext>
+    </link>
+    <link href="../playbook/t-pb-backup-restore.dita">
+      <linktext>Backup and Restore Playbook</linktext>
+    </link>
+    <link href="../patterns/cicd/c-p-idempotent-migration.dita">
+      <linktext>Idempotent Migration</linktext>
+    </link>
+  </related-links>
+
+</troubleshooting>

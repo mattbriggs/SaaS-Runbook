@@ -1,0 +1,17 @@
+flowchart TD
+    Start([New infrastructure\ncomponent needed]) --> Q1{Is a managed version\navailable from a\ntrusted provider?}
+    Q1 -->|No| SelfHost[Self-host\nrequired]
+    Q1 -->|Yes| Q2{Is the managed cost\nacceptable at current\nand projected scale?}
+    Q2 -->|No — too expensive| SelfHost
+    Q2 -->|Yes| Q3{Does the managed service\nprovide required features\nwithout critical gaps?}
+    Q3 -->|No — missing\nrequired features| SelfHost
+    Q3 -->|Yes| Q4{Does any compliance\nrequirement mandate\nself-hosting?}
+    Q4 -->|Yes — compliance\nrequires self-host| SelfHost
+    Q4 -->|No| Managed[Use managed\nservice]
+
+    SelfHost --> DocRationale[Document rationale\nfor self-hosting\nin IaC config]
+    Managed --> IaC[Provision via\nTerraform IaC\npattern]
+
+    style Managed fill:#2d6a4f,color:#fff
+    style SelfHost fill:#6d3a2a,color:#fff
+    style Start fill:#1e3a5f,color:#fff

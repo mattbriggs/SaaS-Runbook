@@ -1,0 +1,23 @@
+flowchart TD
+    CI([CI pipeline:\nmigrate stage]) --> Lock[Acquire advisory lock\npg_try_advisory_lock\navoids concurrent runs]
+    Lock -->|lock acquired| Run[alembic upgrade head]
+    Lock -->|lock not acquired\nanother run in progress| Wait[Wait and retry\nmax 3 attempts]
+    Wait --> Lock
+
+    Run --> DDL{DDL statement type}
+    DDL -->|CREATE TABLE| Guard1["op.create_table\nif_not_exists=True\nno error if exists"]
+    DDL -->|ADD COLUMN| Guard2["op.add_column\nif_not_exists=True\nno error if exists"]
+    DDL -->|Neo4j CONSTRAINT| Guard3["CREATE CONSTRAINT\nIF NOT EXISTS\nno error if exists"]
+
+    Guard1 --> Verify[alembic current\nconfirm version matches]
+    Guard2 --> Verify
+    Guard3 --> Verify
+
+    Verify -->|version matches expected| Release[Release advisory lock\npg_advisory_unlock]
+    Release --> Done([Migration complete\npipeline continues])
+    Verify -->|version mismatch| Fail([Pipeline fails\noperator investigates])
+
+    Run -->|second run same migration| Guard1
+
+    style Done fill:#2d6a4f,color:#fff
+    style Fail fill:#6d3a2a,color:#fff

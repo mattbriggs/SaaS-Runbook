@@ -1,0 +1,17 @@
+gitGraph
+    commit id: "feat: initial work"
+    branch dev
+    checkout dev
+    commit id: "dev: wip feature"
+    commit id: "dev: tests passing"
+
+    branch "preview/feature-x"
+    checkout "preview/feature-x"
+    commit id: "preview: deploy for review"
+
+    checkout dev
+    merge "preview/feature-x" id: "merge preview → dev"
+    commit id: "dev: integrated"
+
+    checkout main
+    merge dev id: "promote dev → main" tag: "v1.2.0"

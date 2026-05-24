@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glossentry PUBLIC "-//OASIS//DTD DITA Glossary Entry//EN" "glossentry.dtd">
+<glossentry id="g-mttr">
+  <glossterm>MTTR (Mean Time to Recovery)</glossterm>
+  <glossdef>The average elapsed time between the onset of a service failure and the
+    restoration of service to normal operation. MTTR is measured from the moment the
+    failure becomes detectable (whether by monitoring or by a user report) to the moment
+    the health check confirms recovery. For a solo-developer SaaS, a realistic MTTR target
+    is under 30 minutes for P1 incidents and under 4 hours for P2 incidents.</glossdef>
+  <glossBody>
+    <glossUsage>MTTR is the primary metric for evaluating the Fail Fast, Recover Fast
+      principle. Patterns that reduce MTTR include: External Monitoring Anchor (reduces
+      detection lag), Health-Check-Driven Recovery (automates recovery for container
+      crashes), Zero-Touch Deployment rollback (reduces time to revert a bad deploy),
+      and AI-Assisted Triage (reduces time to diagnosis).</glossUsage>
+    <glossScopeNote>MTTR is distinct from MTTD (Mean Time to Detect) and MTTF (Mean Time
+      to Failure). MTTD is the detection lag component of MTTR. Improving MTTD by
+      tightening alert thresholds is the first lever; improving recovery automation is
+      the second. Both contribute to overall MTTR reduction.</glossScopeNote>
+  </glossBody>
+</glossentry>

@@ -1,0 +1,38 @@
+flowchart TD
+    subgraph Phase1["Phase 1: Infrastructure Foundation"]
+        S1[1. Managed Service First\nSelect all managed services\nfor DB, hosting, DNS, monitoring]
+        S2[2. Infrastructure as Code\nInitialise Terraform\nS3 backend + DynamoDB lock]
+        S3[3. Secrets Per Environment\nCreate GitHub Environments:\ndev / preview / production]
+        S1 --> S2 --> S3
+    end
+
+    subgraph Phase2["Phase 2: Container + Pipeline"]
+        S4[4. Container-First\nMulti-stage Dockerfile\nDocker Compose with health checks]
+        S5[5. Branch Per Environment\nCreate dev and main branches\nBranch protection rules]
+        S6[6. Zero-Touch Deployment\nFive-stage GHA pipeline\nRollback workflow]
+        S7[7. Idempotent Migration\nAlembic setup\nIF NOT EXISTS guards]
+        S8[8. Health-Check Recovery\n/health/live + /health/ready\nPlatform probe config]
+        S4 --> S5 --> S6 --> S7 --> S8
+    end
+
+    subgraph Phase3["Phase 3: Reliability + Observability"]
+        S9[9. Three-Two-One Backup\nS3 buckets + CRR + R2\nTerraform-managed]
+        S10[10. Automated Backup Sentinel\nGHA backup workflow\nSentinel JSON check]
+        S11[11. External Monitoring Anchor\nDatadog agent + Synthetics\nSentry integration]
+        S12[12. Structured Log Correlation\nstructlog + RequestIDMiddleware\nDatadog log pipeline]
+        S13[13. Single-Channel Alert\n#ops-alerts channel\nWebhook routing]
+        S9 --> S10 --> S11 --> S12 --> S13
+    end
+
+    subgraph Phase4["Phase 4: Incident Response"]
+        S14[14. Preview Environment Gate\nCloudflare Pages + API preview\nPR review workflow]
+        S15[15. Structured Incident Response\nGitHub issue template\nFour-phase model]
+        S14 --> S15
+    end
+
+    Phase1 --> Phase2 --> Phase3 --> Phase4
+
+    style Phase1 fill:#1a2a4a,color:#eee
+    style Phase2 fill:#1a3a2a,color:#eee
+    style Phase3 fill:#2a1a3a,color:#eee
+    style Phase4 fill:#3a2a1a,color:#eee

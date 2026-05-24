@@ -1,0 +1,30 @@
+flowchart TD
+    subgraph Sources["Alert Sources"]
+        DD[Datadog\ninfrastructure metrics\nerror rate alerts]
+        Sentry[Sentry\nnew error events\nP1 exceptions]
+        GHA[GitHub Actions\nbuild/deploy failures\nbackup workflow failures]
+        Synth[Datadog Synthetics\nuptime check failures]
+    end
+
+    subgraph Channel["Single Channel"]
+        OpsAlerts["#ops-alerts\nSlack channel\nOne webhook URL\nAll actionable alerts"]
+    end
+
+    subgraph Noise["Suppressed / Filtered"]
+        direction LR
+        NonAction[Non-actionable alerts\nself-resolving < 2 min\nnoise below threshold]
+    end
+
+    DD -->|webhook: SLACK_WEBHOOK_URL| OpsAlerts
+    Sentry -->|webhook: SLACK_WEBHOOK_URL| OpsAlerts
+    GHA -->|webhook: SLACK_WEBHOOK_URL| OpsAlerts
+    Synth -->|webhook: SLACK_WEBHOOK_URL| OpsAlerts
+
+    DD -.->|filtered by threshold| NonAction
+    Sentry -.->|filtered: first-seen rule| NonAction
+
+    OpsAlerts --> Operator[Operator receives\none notification stream\nall alerts actionable]
+
+    style OpsAlerts fill:#1e3a5f,color:#fff
+    style Operator fill:#2d6a4f,color:#fff
+    style NonAction fill:#3a3a3a,color:#aaa

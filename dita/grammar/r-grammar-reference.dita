@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE reference PUBLIC "-//OASIS//DTD DITA Reference//EN" "reference.dtd">
+<reference id="grammar-reference" outputclass="fact">
+  <title>Grammar Reference Table</title>
+  <shortdesc>A consolidated reference showing every pattern, its layer, its prerequisites,
+    and the patterns that depend on it.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="fact"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <refbody>
+
+    <section id="full-pattern-reference">
+      <title>Pattern Dependency Reference</title>
+      <table>
+        <tgroup cols="5">
+          <colspec colname="c1" colwidth="28*"/>
+          <colspec colname="c2" colwidth="14*"/>
+          <colspec colname="c3" colwidth="14*"/>
+          <colspec colname="c4" colwidth="22*"/>
+          <colspec colname="c5" colwidth="22*"/>
+          <thead>
+            <row>
+              <entry>Pattern</entry>
+              <entry>Layer</entry>
+              <entry>Maturity</entry>
+              <entry>Prerequisites</entry>
+              <entry>Enables (selected)</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry><xref href="../patterns/infrastructure/c-p-managed-service-first.dita">
+                Managed Service First</xref></entry>
+              <entry>Infrastructure</entry>
+              <entry>Proven</entry>
+              <entry>None</entry>
+              <entry>Infrastructure as Code; External Monitoring Anchor</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/infrastructure/c-p-container-first.dita">
+                Container-First Development</xref></entry>
+              <entry>Infrastructure</entry>
+              <entry>Proven</entry>
+              <entry>None</entry>
+              <entry>Zero-Touch Deployment; Health-Check-Driven Recovery</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/infrastructure/c-p-infrastructure-as-code.dita">
+                Infrastructure as Code</xref></entry>
+              <entry>Infrastructure</entry>
+              <entry>Proven</entry>
+              <entry>Managed Service First</entry>
+              <entry>Branch Per Environment; Automated Backup Sentinel</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/infrastructure/c-p-secrets-per-environment.dita">
+                Secrets Per Environment</xref></entry>
+              <entry>Infrastructure</entry>
+              <entry>Proven</entry>
+              <entry>None</entry>
+              <entry>Branch Per Environment; Credential Isolation</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/cicd/c-p-branch-per-environment.dita">
+                Branch Per Environment</xref></entry>
+              <entry>CI/CD</entry>
+              <entry>Proven</entry>
+              <entry>Secrets Per Environment</entry>
+              <entry>Zero-Touch Deployment; Preview Environment Gate</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/cicd/c-p-zero-touch-deployment.dita">
+                Zero-Touch Deployment</xref></entry>
+              <entry>CI/CD</entry>
+              <entry>Proven</entry>
+              <entry>Branch Per Environment; Container-First; Idempotent Migration</entry>
+              <entry>Deployment Sequence</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/cicd/c-p-preview-environment-gate.dita">
+                Preview Environment Gate</xref></entry>
+              <entry>CI/CD</entry>
+              <entry>Proven</entry>
+              <entry>Branch Per Environment; Secrets Per Environment</entry>
+              <entry>Integration Onboarding Sequence</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/cicd/c-p-idempotent-migration.dita">
+                Idempotent Migration</xref></entry>
+              <entry>CI/CD</entry>
+              <entry>Proven</entry>
+              <entry>Container-First Development</entry>
+              <entry>Zero-Touch Deployment; Disaster Recovery Sequence</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/reliability/c-p-health-check-recovery.dita">
+                Health-Check-Driven Recovery</xref></entry>
+              <entry>Reliability</entry>
+              <entry>Proven</entry>
+              <entry>Container-First Development</entry>
+              <entry>External Monitoring Anchor; Zero-Touch smoke test</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/reliability/c-p-automated-backup-sentinel.dita">
+                Automated Backup Sentinel</xref></entry>
+              <entry>Reliability</entry>
+              <entry>Proven</entry>
+              <entry>Three-Two-One Backup; Infrastructure as Code</entry>
+              <entry>Disaster Recovery Sequence</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/reliability/c-p-three-two-one-backup.dita">
+                Three-Two-One Backup</xref></entry>
+              <entry>Reliability</entry>
+              <entry>Proven</entry>
+              <entry>Infrastructure as Code</entry>
+              <entry>Automated Backup Sentinel</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/observability/c-p-external-monitoring-anchor.dita">
+                External Monitoring Anchor</xref></entry>
+              <entry>Observability</entry>
+              <entry>Proven</entry>
+              <entry>Health-Check-Driven Recovery</entry>
+              <entry>Single-Channel Alert Aggregation</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/observability/c-p-single-channel-alert.dita">
+                Single-Channel Alert Aggregation</xref></entry>
+              <entry>Observability</entry>
+              <entry>Proven</entry>
+              <entry>External Monitoring Anchor</entry>
+              <entry>Structured Incident Response (Detect phase)</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/observability/c-p-structured-log-correlation.dita">
+                Structured Log Correlation</xref></entry>
+              <entry>Observability</entry>
+              <entry>Proven</entry>
+              <entry>Container-First Development</entry>
+              <entry>AI-Assisted Triage</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/incident/c-p-ai-assisted-triage.dita">
+                AI-Assisted Triage</xref></entry>
+              <entry>Incident Response</entry>
+              <entry>Emerging</entry>
+              <entry>Structured Log Correlation; Single-Channel Alert Aggregation</entry>
+              <entry>Structured Incident Response (Triage phase)</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/incident/c-p-structured-incident-response.dita">
+                Structured Incident Response</xref></entry>
+              <entry>Incident Response</entry>
+              <entry>Proven</entry>
+              <entry>AI-Assisted Triage; Single-Channel Alert Aggregation;
+                Health-Check-Driven Recovery</entry>
+              <entry>Post-Incident Runbook Update</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/incident/c-p-post-incident-runbook-update.dita">
+                Post-Incident Runbook Update</xref></entry>
+              <entry>Incident Response</entry>
+              <entry>Proven</entry>
+              <entry>Structured Incident Response</entry>
+              <entry>Pattern Lifecycle (new draft patterns)</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/integration/c-p-credential-isolation.dita">
+                Credential Isolation</xref></entry>
+              <entry>Integration</entry>
+              <entry>Proven</entry>
+              <entry>Secrets Per Environment</entry>
+              <entry>Payment API Idempotency; Webhook Signature Verification</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/integration/c-p-payment-api-idempotency.dita">
+                Payment API Idempotency</xref></entry>
+              <entry>Integration</entry>
+              <entry>Proven</entry>
+              <entry>Credential Isolation</entry>
+              <entry>Financial transaction safety</entry>
+            </row>
+            <row>
+              <entry><xref href="../patterns/integration/c-p-webhook-signature-verification.dita">
+                Webhook Signature Verification</xref></entry>
+              <entry>Integration</entry>
+              <entry>Proven</entry>
+              <entry>Credential Isolation</entry>
+              <entry>Secure inbound event processing</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="maturity-legend">
+      <title>Maturity Level Legend</title>
+      <dl>
+        <dlentry>
+          <dt>Proven</dt>
+          <dd>The pattern has been applied in production environments and its solution
+            is validated against real failure modes.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Emerging</dt>
+          <dd>The pattern is conceptually sound and has been validated in controlled
+            scenarios but has not yet accumulated extensive production incident data.
+            AI-Assisted Triage is emerging because AI tool quality and availability
+            are evolving rapidly.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Draft</dt>
+          <dd>The pattern has been identified from an incident or design review but
+            has not yet been fully documented or validated. Draft patterns are not
+            included in the main library map until they reach Emerging maturity.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+    <section id="sequence-reference">
+      <title>Sequence Quick Reference</title>
+      <simpletable>
+        <sthead>
+          <stentry>Sequence</stentry>
+          <stentry>When to use</stentry>
+          <stentry>Patterns (in order)</stentry>
+        </sthead>
+        <strow>
+          <stentry>New SaaS Setup</stentry>
+          <stentry>Initializing a new product</stentry>
+          <stentry>Managed Service First → Container-First → IaC → Secrets Per Env →
+            Branch Per Env → Idempotent Migration → Health Check → Zero-Touch Deploy →
+            3-2-1 Backup → Backup Sentinel → External Monitor → Alert Aggregation →
+            Structured Logs → AI Triage → Structured IR</stentry>
+        </strow>
+        <strow>
+          <stentry>Integration Onboarding</stentry>
+          <stentry>Adding a third-party API</stentry>
+          <stentry>Credential Isolation → Webhook Verification → Payment Idempotency →
+            Preview Environment Gate</stentry>
+        </strow>
+        <strow>
+          <stentry>Incident Response</stentry>
+          <stentry>Production alert received</stentry>
+          <stentry>SIR Detect → AI Triage → SIR Mitigate → Health Check verify →
+            SIR Resolve → Post-Incident Update</stentry>
+        </strow>
+        <strow>
+          <stentry>Disaster Recovery</stentry>
+          <stentry>Data or infra loss</stentry>
+          <stentry>SIR Detect → Backup Sentinel → 3-2-1 Backup → Idempotent Migration →
+            Health Check → Post-Incident Update</stentry>
+        </strow>
+        <strow>
+          <stentry>Production Deployment</stentry>
+          <stentry>Routine code deploy</stentry>
+          <stentry>Branch Per Env → Zero-Touch (test → build → migrate → deploy →
+            smoke) → Health Check → Alert monitor</stentry>
+        </strow>
+      </simpletable>
+    </section>
+
+  </refbody>
+
+  <related-links>
+    <link href="c-grammar-overview.dita">
+      <linktext>Pattern Grammar Overview</linktext>
+    </link>
+    <link href="c-grammar-sequences.dita">
+      <linktext>Pattern Sequences</linktext>
+    </link>
+  </related-links>
+
+</reference>

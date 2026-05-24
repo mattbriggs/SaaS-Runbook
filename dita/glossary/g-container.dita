@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glossentry PUBLIC "-//OASIS//DTD DITA Glossary Entry//EN" "glossentry.dtd">
+<glossentry id="g-container">
+  <glossterm>Container</glossterm>
+  <glossdef>A lightweight, portable runtime unit that packages an application together with
+    its dependencies, configuration, and runtime in a reproducible image. Containers share
+    the host operating system kernel but are isolated from each other via Linux namespaces
+    and cgroups. In this runbook, "container" refers to a Docker container built from a
+    multi-stage Dockerfile and orchestrated by Docker Compose (locally) or a managed
+    container platform (production).</glossdef>
+  <glossBody>
+    <glossUsage>The Container-First pattern requires all application components (API, worker,
+      migration runner) to run as containers. Health checks, log collection, environment
+      variable injection, and the deployment pipeline all assume the container as the unit
+      of deployment and operation.</glossUsage>
+    <glossScopeNote>This library does not cover Kubernetes or container orchestration beyond
+      single-host Docker Compose and managed platform equivalents (Fly.io Machines, AWS App
+      Runner). Kubernetes-specific patterns are out of scope for a solo-developer
+      SaaS.</glossScopeNote>
+  </glossBody>
+</glossentry>

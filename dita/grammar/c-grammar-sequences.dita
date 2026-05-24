@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
+<concept id="grammar-sequences" outputclass="process">
+  <title>Pattern Sequences</title>
+  <shortdesc>Named combinations of patterns that together solve a complete operational
+    scenario. Apply a sequence to ensure all required patterns are in place
+    before their dependents.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="process"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <conbody>
+
+    <section id="sequence-new-saas-setup">
+      <title>Sequence 1: New SaaS Setup</title>
+      <p>Apply this sequence when initializing a new SaaS product from scratch. Following
+        the sequence in order ensures each pattern has its prerequisites in place. Estimated
+        total implementation time: 3–5 days for an experienced operator.</p>
+      <image href="../../diagrams/png/d-sequence-new-saas-setup.png"
+        alt="New SaaS Setup pattern sequence showing ordered pattern application"/>
+      <p>The diagram shows the 15-pattern sequence as a numbered flow. Patterns in the
+        same column can be implemented in parallel. Arrows indicate dependency order.</p>
+      <ol>
+        <li><b>Managed Service First</b> — evaluate and select managed services for
+          the stack components.</li>
+        <li><b>Container-First Development</b> — write the Dockerfile and Docker Compose
+          configuration for the FastAPI service.</li>
+        <li><b>Infrastructure as Code</b> — create the Terraform configuration for all
+          selected managed services.</li>
+        <li><b>Secrets Per Environment</b> — configure GitHub Environments with
+          per-environment secrets.</li>
+        <li><b>Branch Per Environment</b> — create and protect the dev, preview, and
+          main branches.</li>
+        <li><b>Idempotent Migration</b> — initialize Alembic with idempotent migration
+          files.</li>
+        <li><b>Health-Check-Driven Recovery</b> — implement the FastAPI health endpoints
+          and configure the hosting platform's liveness/readiness checks.</li>
+        <li><b>Zero-Touch Deployment</b> — implement the five-stage GitHub Actions
+          pipeline for each environment.</li>
+        <li><b>Three-Two-One Backup</b> — create the three S3 buckets with CRR and
+          the R2 bucket.</li>
+        <li><b>Automated Backup Sentinel</b> — implement the scheduled backup workflow.</li>
+        <li><b>External Monitoring Anchor</b> — configure Datadog, Sentry, and uptime
+          monitoring.</li>
+        <li><b>Single-Channel Alert Aggregation</b> — configure all alert sources to
+          route to <codeph>#ops-alerts</codeph>.</li>
+        <li><b>Structured Log Correlation</b> — implement structlog with request ID
+          middleware.</li>
+        <li><b>AI-Assisted Triage</b> — create the triage prompt template.</li>
+        <li><b>Structured Incident Response</b> — create the GitHub incident issue
+          template.</li>
+      </ol>
+      <p>After completing this sequence, the product is ready for a first production
+        deployment. The Preview Environment Gate and Integration patterns are added as
+        the product matures.</p>
+    </section>
+
+    <section id="sequence-integration-onboarding">
+      <title>Sequence 2: Integration Onboarding</title>
+      <p>Apply this sequence when adding a new third-party API integration (payment
+        processor, email provider, OAuth provider). Prerequisite: the New SaaS Setup
+        sequence must be complete.</p>
+      <ol>
+        <li><b>Credential Isolation</b> — obtain environment-specific API keys from the
+          third-party service and store them in GitHub Environments.</li>
+        <li><b>Webhook Signature Verification</b> — implement the webhook endpoint with
+          signature verification before accepting any events from the service.</li>
+        <li><b>Payment API Idempotency</b> (payment integrations only) — add the
+          idempotency key column to the relevant database model and implement the
+          idempotent payment flow.</li>
+        <li><b>Preview Environment Gate</b> — configure the preview environment to use
+          sandbox credentials for the new integration so PR previews can exercise the
+          integration without affecting production.</li>
+      </ol>
+    </section>
+
+    <section id="sequence-incident-response">
+      <title>Sequence 3: Incident Response</title>
+      <p>Apply this sequence when an alert arrives in <codeph>#ops-alerts</codeph>.
+        This is the operational sequence, not the setup sequence—it describes the order
+        in which patterns are applied during an active incident.</p>
+      <ol>
+        <li><b>Structured Incident Response – Detect phase</b> — acknowledge the alert;
+          open a GitHub incident issue; assess severity.</li>
+        <li><b>AI-Assisted Triage</b> — collect context, fill the triage prompt template,
+          submit to the AI assistant, evaluate hypotheses.</li>
+        <li><b>Structured Incident Response – Mitigate phase</b> — execute minimum
+          remediation. Consult the relevant troubleshooting topic or pattern for
+          specific steps.</li>
+        <li><b>Health-Check-Driven Recovery</b> — use the health endpoint to confirm
+          service restoration. Do not close the incident until the health endpoint
+          returns HTTP 200 and monitoring shows normal metrics.</li>
+        <li><b>Structured Incident Response – Resolve phase</b> — confirm 15 minutes
+          of stable operation; close the incident issue.</li>
+        <li><b>Post-Incident Runbook Update</b> — update the relevant troubleshooting
+          topic, pattern validation status, and alert thresholds.</li>
+      </ol>
+    </section>
+
+    <section id="sequence-disaster-recovery">
+      <title>Sequence 4: Disaster Recovery</title>
+      <p>Apply this sequence when a critical data or infrastructure failure requires
+        restoring from backup. This is the highest-stakes operational sequence;
+        follow it carefully and record every action.</p>
+      <ol>
+        <li><b>Structured Incident Response – Detect</b> — open an incident issue;
+          assess severity (always P1 for data loss scenarios).</li>
+        <li><b>Automated Backup Sentinel</b> — locate the most recent verified backup.
+          Check the sentinel JSON file in S3. Confirm the backup timestamp and
+          checksum.</li>
+        <li><b>Three-Two-One Backup</b> — if the primary backup location (Copy 1) is
+          unavailable, failover to Copy 2 (secondary S3 region) or Copy 3 (R2).
+          Follow the <xref href="../playbook/t-pb-backup-restore.dita">Backup and
+            Restore Playbook</xref> for restore steps.</li>
+        <li><b>Idempotent Migration</b> — after restoring the database, run
+          <codeph>alembic upgrade head</codeph> to apply any migrations that occurred
+          after the backup timestamp.</li>
+        <li><b>Health-Check-Driven Recovery</b> — confirm the restored service is
+          healthy before restoring traffic.</li>
+        <li><b>Post-Incident Runbook Update</b> — update the troubleshooting and
+          playbook topics with the specific restore steps used.</li>
+      </ol>
+    </section>
+
+    <section id="sequence-deployment">
+      <title>Sequence 5: Production Deployment</title>
+      <p>This is the routine deployment sequence. For most deployments, it is fully
+        automated (Zero-Touch Deployment). The sequence lists the patterns in the order
+        they operate during a deploy.</p>
+      <ol>
+        <li><b>Branch Per Environment</b> — merge the promotion pull request (preview
+          → main) to trigger the production pipeline.</li>
+        <li><b>Zero-Touch Deployment – test stage</b> — automated tests run in CI.</li>
+        <li><b>Zero-Touch Deployment – build stage</b> — Docker image is built and
+          pushed to GHCR.</li>
+        <li><b>Idempotent Migration</b> — Alembic migration runs against the production
+          database.</li>
+        <li><b>Zero-Touch Deployment – deploy stage</b> — new image is deployed to the
+          production host.</li>
+        <li><b>Health-Check-Driven Recovery</b> — smoke test polls the health endpoint
+          to confirm the new version is healthy.</li>
+        <li><b>External Monitoring Anchor / Single-Channel Alert Aggregation</b> — monitor
+          <codeph>#ops-alerts</codeph> for 15 minutes post-deploy for any delayed
+          failures.</li>
+      </ol>
+    </section>
+
+  </conbody>
+
+  <related-links>
+    <link href="c-grammar-overview.dita">
+      <linktext>Pattern Grammar Overview</linktext>
+    </link>
+    <link href="c-grammar-layers.dita">
+      <linktext>Pattern Layers</linktext>
+    </link>
+    <link href="r-grammar-reference.dita">
+      <linktext>Grammar Reference Table</linktext>
+    </link>
+  </related-links>
+
+</concept>

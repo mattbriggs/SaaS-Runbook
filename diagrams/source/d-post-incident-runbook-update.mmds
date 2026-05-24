@@ -1,0 +1,25 @@
+flowchart TD
+    Incident([Incident resolved\nP1 or P2]) --> Window[24-hour window\nto complete\nrunbook update]
+
+    Window --> Three[Three required updates]
+
+    Three --> TS[1. Troubleshooting topic:\nAdd condition/remedy pair\nfor the failure mode\nthat caused this incident]
+
+    Three --> Pat[2. Pattern validation:\nDid the relevant pattern's\nsolution work as described?\nUpdate Validation Status\nsection with outcome]
+
+    Three --> Alert[3. Alert threshold:\nWas this incident\ndetected by monitoring?\nIf not: add or adjust alert]
+
+    TS --> Commit[git commit\ndocs: post-incident update\n2026-MM-DD summary]
+    Pat --> Commit
+    Alert --> Commit
+
+    Commit --> PR[Open PR to main\nself-reviewed\nmerged within 24 hr]
+
+    PR --> Assess{Pattern regression\nneeded?}
+    Assess -->|Pattern solution\ndid not apply| Regress[Set pattern maturity\nto draft\ntrigger full review]
+    Assess -->|Pattern worked\nas documented| Close[Close incident issue\nlink to runbook PR]
+
+    style Incident fill:#3a0a0a,color:#fff
+    style Window fill:#3a2a00,color:#fff
+    style Close fill:#2d6a4f,color:#fff
+    style Regress fill:#6d3a2a,color:#fff

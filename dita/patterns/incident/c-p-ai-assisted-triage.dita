@@ -1,0 +1,270 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
+<concept id="p-ai-assisted-triage" outputclass="pattern">
+  <title>AI-Assisted Triage</title>
+  <shortdesc>Use an AI assistant as a first-line triage collaborator during incidents,
+    providing it with structured context (alert text, recent logs, recent commits) to
+    generate hypotheses and a prioritized investigation list.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="use-case-type"      content="incident-response"/>
+      <othermeta name="maturity"           content="emerging"/>
+      <othermeta name="validation-status"  content="validated"/>
+      <othermeta name="pattern-layer"      content="incident"/>
+      <othermeta name="information-type"   content="pattern"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <conbody>
+
+    <section id="problem">
+      <title>Problem</title>
+      <p>Incidents require rapid synthesis of multiple information sources: alert context,
+        recent deployment history, log patterns, and system state. A solo developer under
+        the cognitive load of an incident is prone to anchoring on the first hypothesis
+        rather than systematically evaluating alternatives. The absence of a second
+        engineer to bounce hypotheses off is a structural disadvantage compared to a
+        team environment.</p>
+      <p>AI assistants can provide the second-opinion function during triage: given the
+        same inputs a human responder has, they can generate multiple plausible hypotheses,
+        surface checks the operator may have forgotten, and guide the investigation sequence
+        without replacing the operator's judgment.</p>
+    </section>
+
+    <section id="context">
+      <title>Context</title>
+      <p>This pattern applies at the start of every incident—after an alert arrives in the
+        single alert channel and before the operator begins executing fix actions. It
+        requires: access to an AI assistant (Claude, GPT-4), structured logs (see
+        <xref href="../observability/c-p-structured-log-correlation.dita">Structured Log
+          Correlation</xref>), recent deployment information from GitHub Actions, and
+        the pattern library itself as an AI context document.</p>
+      <p>The AI assistant is a triage aid, not an autonomous agent. All actions are
+        executed by the operator. The AI does not have access to production systems
+        and never receives production credentials or personally identifiable
+        information.</p>
+    </section>
+
+    <section id="forces">
+      <title>Forces</title>
+      <ul>
+        <li><b>Hypothesis breadth</b>: AI assistants generate hypotheses without the
+          cognitive anchoring that affects a stressed human responder. This is their
+          primary triage value.</li>
+        <li><b>Context quality</b>: The quality of AI triage output is directly
+          proportional to the quality of context provided. Pasting raw unstructured logs
+          produces generic responses; pasting structured logs with specific error events
+          produces targeted hypotheses.</li>
+        <li><b>Trust calibration</b>: AI hypotheses must be treated as suggestions, not
+          diagnoses. The operator must verify each hypothesis against actual system state
+          before acting.</li>
+        <li><b>Prompt hygiene</b>: Production credentials, PII, and sensitive business
+          data must never appear in AI prompts. Use sanitized or redacted log excerpts.</li>
+      </ul>
+    </section>
+
+    <section id="solution">
+      <title>Solution</title>
+      <p>Prepare a standard triage prompt template that the operator fills in at the start
+        of every incident. The template structures the context the AI needs: the alert
+        description, the affected service, the most recent deployment (commit SHA and
+        description), and the three most relevant log events (structured JSON, sanitized
+        of credentials and PII). The prompt ends with a request for: (1) three plausible
+        hypotheses in priority order, (2) the top three investigation steps for each
+        hypothesis, and (3) any checks that should be completed before attempting a fix.</p>
+      <p>After the AI response, the operator evaluates the hypotheses against known system
+        state and executes the most likely investigation steps. If the AI's hypotheses do
+        not match the observed evidence, the operator feeds back the new evidence and
+        requests updated hypotheses. This iterative loop continues until the root cause
+        is identified or the situation escalates beyond the AI's knowledge domain.</p>
+      <p>Store the triage prompt template in the runbook repository so it can be copied
+        quickly during an incident. Reference the template in the
+        <xref href="../../playbook/t-pb-incident-response.dita">Incident Response
+          Playbook</xref>.</p>
+    </section>
+
+    <section id="architecture-diagram">
+      <title>Architecture Diagram</title>
+      <image href="../../../diagrams/png/d-ai-assisted-triage.png"
+        alt="Triage loop: operator collects context, prompts AI, evaluates hypotheses, verifies, iterates"/>
+      <p>The diagram shows the iterative triage loop. Step 1: the operator receives an
+        alert and collects context (logs, deployment info, alert details). Step 2: the
+        operator fills in the triage prompt template and submits it to the AI assistant.
+        Step 3: the AI returns hypotheses and investigation steps. Step 4: the operator
+        executes investigation steps and compares results to hypotheses. Step 5a: if a
+        hypothesis matches, the operator proceeds to the fix. Step 5b: if no hypothesis
+        matches, the operator feeds new evidence back to the AI and returns to step 3.
+        The loop terminates at fix, escalation, or root cause identification.</p>
+    </section>
+
+    <section id="components">
+      <title>Components</title>
+      <table>
+        <tgroup cols="4">
+          <colspec colname="c1" colwidth="22*"/>
+          <colspec colname="c2" colwidth="25*"/>
+          <colspec colname="c3" colwidth="28*"/>
+          <colspec colname="c4" colwidth="25*"/>
+          <thead>
+            <row>
+              <entry>Component</entry>
+              <entry>Role</entry>
+              <entry>Notes</entry>
+              <entry>Options</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Triage prompt template</entry>
+              <entry>Structures the AI context</entry>
+              <entry>Stored in the runbook repository at
+                <codeph>runbook/triage-prompt-template.md</codeph>. Reviewed after
+                each incident and updated if a field was missing.</entry>
+              <entry>N/A</entry>
+            </row>
+            <row>
+              <entry>AI assistant</entry>
+              <entry>Generates hypotheses and investigation steps</entry>
+              <entry>Claude (Anthropic) or GPT-4 (OpenAI). Use a model with a large
+                context window when pasting log excerpts. Do not use an AI with internet
+                access for security-sensitive incidents.</entry>
+              <entry>Claude 3.5 Sonnet; GPT-4o; Gemini 1.5 Pro</entry>
+            </row>
+            <row>
+              <entry>Structured log excerpt</entry>
+              <entry>Primary evidence for triage</entry>
+              <entry>Retrieve from Datadog Logs by filtering on the time window of the
+                alert and the affected service. Export as JSON. Sanitize before pasting
+                into the AI prompt.</entry>
+              <entry>N/A</entry>
+            </row>
+            <row>
+              <entry>Recent deployment info</entry>
+              <entry>Change context for triage</entry>
+              <entry>Get from GitHub Actions run history: last 3 deployments, commit SHAs,
+                and commit messages. Available from the GitHub Actions UI without
+                credentials.</entry>
+              <entry>N/A</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="implementation-steps">
+      <title>Implementation Steps</title>
+      <ol>
+        <li>Create the triage prompt template file:
+          <codeph>runbook/triage-prompt-template.md</codeph>. Structure it with the
+          following sections: Context (service name, alert text, time), Recent
+          Deployments (last 3 commit SHAs and messages), Log Evidence (3–10 structured
+          log events, sanitized), and the Request ("Please provide 3 prioritized
+          hypotheses and top 3 investigation steps for each").</li>
+        <li>Practice using the template on a non-critical event (for example, a 5xx
+          spike during a load test) before a real incident. Evaluate the AI response
+          quality and refine the template based on which context fields produced the
+          most useful hypotheses.</li>
+        <li>When an incident occurs, open the template immediately. Fill in the context
+          fields from the alert channel, GitHub Actions, and Datadog Logs.</li>
+        <li>Submit the filled template to the AI assistant. Read the response critically:
+          mark each hypothesis as Plausible, Unlikely, or Ruled Out based on your
+          knowledge of the system.</li>
+        <li>Execute the investigation steps for the top-ranked Plausible hypothesis.
+          Record the findings in a temporary incident note (a GitHub issue or Slack
+          thread).</li>
+        <li>If the findings contradict the hypothesis, add the contradicting evidence
+          to the AI prompt and request updated hypotheses.</li>
+        <li>After the incident is resolved, complete the
+          <xref href="c-p-post-incident-runbook-update.dita">Post-Incident Runbook
+            Update</xref> pattern. Include a summary of which AI hypotheses were
+          correct and which were not, to improve future triage.</li>
+      </ol>
+    </section>
+
+    <section id="stack-configuration">
+      <title>Stack Configuration</title>
+      <p><b>Triage prompt template</b> (<codeph>runbook/triage-prompt-template.md</codeph>):</p>
+      <codeblock xml:space="preserve">## Incident Triage Request
+
+**Service**: FastAPI backend / Astro frontend / PostgreSQL / Neo4j
+**Alert**: [PASTE ALERT TEXT FROM #ops-alerts]
+**Time**: [UTC timestamp of first alert]
+**Environment**: production
+
+### Recent Deployments (last 3)
+1. [COMMIT SHA] [COMMIT MESSAGE] — deployed [TIME AGO]
+2. [COMMIT SHA] [COMMIT MESSAGE] — deployed [TIME AGO]
+3. [COMMIT SHA] [COMMIT MESSAGE] — deployed [TIME AGO]
+
+### Log Evidence (sanitized)
+```json
+[PASTE 3-10 STRUCTURED LOG EVENTS, REMOVE CREDENTIALS AND PII]
+```
+
+### Stack Context
+- FastAPI 0.110, Python 3.12, PostgreSQL 16, Neo4j 5
+- Hosted on: [ECS/Fly.io/etc], Cloudflare CDN, GitHub Actions CI/CD
+- Pattern library: Solo SaaS Operations Pattern Library v1.0
+
+### Request
+Please provide:
+1. Three plausible hypotheses for this incident in priority order
+2. The top 3 investigation steps for each hypothesis
+3. Any checks I should complete before attempting a fix
+4. Red flags to watch for during investigation</codeblock>
+    </section>
+
+    <section id="variants">
+      <title>Variants and Options</title>
+      <dl>
+        <dlentry>
+          <dt>Claude Projects context</dt>
+          <dd>Store the pattern library DITA content and the triage prompt template in a
+            Claude Project (Anthropic's persistent project context feature). This eliminates
+            the need to paste the stack context and pattern library on each triage session.
+            The AI retains the system context across incident sessions.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>AI-generated runbook steps</dt>
+          <dd>After identifying the root cause, ask the AI to draft the specific remediation
+            steps for the affected pattern. For example: "Given this is a database connection
+            pool exhaustion issue, what steps should I follow from the Health-Check-Driven
+            Recovery and Managed Service First patterns?" The AI generates a specific action
+            list grounded in the pattern library.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+    <section id="related-patterns">
+      <title>Related Patterns</title>
+      <ul>
+        <li><xref href="c-p-structured-incident-response.dita">Structured Incident
+          Response</xref> — AI-Assisted Triage is the first step of the structured
+          incident response process.</li>
+        <li><xref href="../observability/c-p-structured-log-correlation.dita">Structured
+          Log Correlation</xref> — structured logs are the primary evidence input for
+          the triage prompt.</li>
+        <li><xref href="c-p-post-incident-runbook-update.dita">Post-Incident Runbook
+          Update</xref> — triage findings inform runbook improvements.</li>
+      </ul>
+    </section>
+
+    <section id="validation-status">
+      <title>Validation Status</title>
+      <dl>
+        <dlentry><dt>Status</dt><dd>Validated</dd></dlentry>
+        <dlentry><dt>Date</dt><dd>2026-05-23</dd></dlentry>
+        <dlentry><dt>Reviewer</dt><dd>Solo Operator Review, Initial Release</dd></dlentry>
+        <dlentry><dt>Notes</dt>
+          <dd>Triage prompt template structure derived from incident command principles
+            and AI prompt engineering best practices. Template validated with Claude
+            Sonnet 4.5 on synthetic incident scenarios. Prompt hygiene requirements
+            validated against Anthropic usage policies.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+  </conbody>
+</concept>

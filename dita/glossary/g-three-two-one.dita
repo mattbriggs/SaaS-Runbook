@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glossentry PUBLIC "-//OASIS//DTD DITA Glossary Entry//EN" "glossentry.dtd">
+<glossentry id="g-three-two-one">
+  <glossterm>Three-Two-One Backup Rule</glossterm>
+  <glossdef>A backup strategy requiring three total copies of data, stored on two different
+    media types, with one copy stored off-site. Applied to cloud infrastructure: three
+    copies means the live database plus two backup copies; two media types means two
+    distinct cloud storage providers; one off-site copy means a copy stored in a
+    geographically separate location or with a different provider than the primary
+    backup.</glossdef>
+  <glossBody>
+    <glossUsage>Implemented in the Three-Two-One Backup pattern as: Copy 1 — live
+      PostgreSQL database on the managed database host; Copy 2 — daily pg_dump backup
+      stored in an S3 bucket with Cross-Region Replication enabled (primary + secondary
+      S3 region = two copies in one provider); Copy 3 — backup copied to Cloudflare R2
+      (different provider, different infrastructure). The Automated Backup Sentinel
+      pattern monitors that the workflow completing all three copies runs on schedule.</glossUsage>
+    <glossScopeNote>The three-two-one rule addresses three distinct failure modes: (1)
+      data corruption on the primary host (copy 2 or 3 allows point-in-time recovery);
+      (2) provider outage or account compromise (copy 3 at a different provider remains
+      accessible); (3) accidental deletion by operator error (all three copies provide
+      redundancy). Meeting all three criteria requires deliberate architecture — an S3
+      bucket with CRR and a Cloudflare R2 copy meets the standard; a single S3 bucket
+      with versioning does not.</glossScopeNote>
+  </glossBody>
+</glossentry>

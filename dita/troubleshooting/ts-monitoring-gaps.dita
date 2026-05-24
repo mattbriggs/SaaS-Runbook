@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE troubleshooting PUBLIC "-//OASIS//DTD DITA Troubleshooting//EN" "troubleshooting.dtd">
+<troubleshooting id="ts-monitoring-gaps" outputclass="troubleshooting">
+  <title>Monitoring Gaps</title>
+  <shortdesc>Diagnose and resolve conditions where monitoring is not providing expected
+    coverage: missing alerts, silent failures, and gaps in observability that allowed
+    an incident to proceed undetected.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="procedure"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <troublebody>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Incident Detected by User, Not by Monitor</title>
+      <p>A customer reported a service issue before any alert appeared in
+        <codeph>#ops-alerts</codeph>. The monitoring system was operational but
+        did not detect the failure.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>The failure mode fell outside the defined alert thresholds, or the alert
+          was configured with a time window (for example, "error rate above 1% for
+          5 minutes") that was too long for the actual failure duration. Alternatively,
+          the failure affected a user flow that the uptime monitor does not check
+          (for example, a broken checkout flow but the uptime monitor only checks
+          the homepage).</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Identify the exact failure that the customer reported: specific
+              endpoint, specific error type, time range.</cmd>
+          </step>
+          <step>
+            <cmd>In Datadog Logs, query for the error during the failure window:
+              <codeblock xml:space="preserve">service:api status:error @endpoint:/checkout @timestamp:[2026-05-23T02:00 TO 2026-05-23T02:30]</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>Identify why no alert fired: was there no alert for this endpoint or
+              error type? Was the alert threshold too high? Was the error count below
+              the threshold?</cmd>
+          </step>
+          <step>
+            <cmd>Add a more specific alert. For a critical user flow (checkout,
+              payment, login), add a Datadog alert with a lower threshold and a
+              shorter evaluation window:
+              Error rate on <codeph>/checkout</codeph> above 0.5% for 2 minutes.</cmd>
+          </step>
+          <step>
+            <cmd>If the uptime monitor does not cover the user flow, add a Datadog
+              Synthetics browser test that simulates the critical user path
+              (login → checkout → payment). Set this to run every 5 minutes.</cmd>
+          </step>
+          <step>
+            <cmd>Document the gap and the new alert in the Post-Incident Runbook
+              Update per the
+              <xref href="../patterns/incident/c-p-post-incident-runbook-update.dita">
+                Post-Incident Runbook Update</xref> pattern.</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Alerts Firing Constantly (Alert Fatigue)</title>
+      <p>The <codeph>#ops-alerts</codeph> channel receives 10 or more alerts per
+        hour, most of which are non-actionable or self-resolving within seconds.
+        The operator has begun ignoring the channel.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>Alert thresholds are set too aggressively (low threshold, short evaluation
+          window). CPU spike alerts firing on every request burst, memory alerts
+          firing on routine garbage collection cycles, and health check alerts
+          firing during the 30-second container startup period are all common
+          sources of noise.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Audit the <codeph>#ops-alerts</codeph> channel for the past 7 days.
+              List each alert type and count how many required operator action vs.
+              self-resolved.</cmd>
+          </step>
+          <step>
+            <cmd>For each non-actionable alert type, increase the evaluation window
+              (from 1 minute to 5 minutes) or the threshold (from 70% CPU to 90%
+              CPU). An alert is only valid if its firing condition requires an
+              operator action.</cmd>
+          </step>
+          <step>
+            <cmd>Add a <codeph>grace_period</codeph> to container health check
+              alerts equal to the container startup time (30–60 seconds) to prevent
+              false positives during deployment.</cmd>
+          </step>
+          <step>
+            <cmd>Review Sentry alert rules. If every new error event triggers a
+              notification, change the rule to "first time seen in 24 hours with
+              &gt;10 occurrences" to reduce noise from transient errors.</cmd>
+          </step>
+          <step>
+            <cmd>After adjusting thresholds, monitor for one week. The target is
+              fewer than 3 alerts per day, each requiring an action.</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Datadog Agent Not Sending Metrics</title>
+      <p>The Datadog dashboard shows no new data points for the past 30 minutes.
+        No infrastructure alert has fired. The application appears to be running
+        normally based on the external uptime monitor.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>The Datadog Agent container has stopped or crashed, or the
+          <codeph>DD_API_KEY</codeph> secret has been rotated without restarting
+          the agent, or the Prometheus scrape endpoint (<codeph>/metrics</codeph>)
+          is unreachable from the agent container.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Check the Datadog Agent container status:
+              <codeblock xml:space="preserve">docker ps | grep datadog
+# or:
+fly status --app your-app-production | grep datadog</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>Check the agent container logs for authentication or connectivity
+              errors:
+              <codeblock xml:space="preserve">docker logs datadog-agent --tail 50</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>Verify the <codeph>DD_API_KEY</codeph> is valid by checking it in
+              the Datadog console: Organization Settings → API Keys. If the key has
+              been revoked, create a new one, update the GitHub Environment secret,
+              and redeploy.</cmd>
+          </step>
+          <step>
+            <cmd>Verify the Prometheus endpoint is reachable from within the agent
+              container's network:
+              <codeblock xml:space="preserve">docker exec datadog-agent curl -s http://api:8000/metrics | head -20</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>Confirm that Datadog Synthetics is still reporting uptime for the
+              external health check while the agent is down.</cmd>
+            <info>The Synthetics uptime check runs outside the production environment
+              and continues to operate even when the agent container has stopped. This
+              is the
+              <xref href="../patterns/observability/c-p-external-monitoring-anchor.dita">
+                External Monitoring Anchor</xref> pattern in effect: the agent outage
+              does not create a blind spot for user-facing uptime.</info>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Structured Logs Not Appearing in Datadog</title>
+      <p>Application logs are not appearing in Datadog Logs, or they are appearing as
+        raw text rather than parsed JSON fields.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>The Datadog Agent is not configured to collect container stdout, or the
+          log pipeline in Datadog is not parsing the JSON format used by structlog.
+          Alternatively, the application is writing logs to a file rather than to
+          stdout, which the agent does not collect by default.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Confirm the application is writing JSON logs to stdout by running
+              the container locally and checking the output:
+              <codeblock xml:space="preserve">docker compose up api 2>&amp;1 | head -20
+# Each line should be a valid JSON object starting with {"timestamp":...</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>In the Datadog Agent configuration, enable container log collection:
+              <codeblock xml:space="preserve">DD_LOGS_ENABLED=true
+DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=true</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>In Datadog Logs → Pipelines, add a JSON parsing pipeline for the
+              FastAPI service. The pipeline should extract the top-level JSON fields
+              (<codeph>timestamp</codeph>, <codeph>level</codeph>,
+              <codeph>request_id</codeph>, <codeph>event</codeph>) as log
+              attributes.</cmd>
+          </step>
+          <step>
+            <cmd>Verify the parsing by querying Datadog Logs with a facet filter:
+              <codeph>@request_id:*</codeph>. If results appear, the JSON pipeline
+              is working.</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+  </troublebody>
+
+  <related-links>
+    <link href="../patterns/observability/c-p-external-monitoring-anchor.dita">
+      <linktext>External Monitoring Anchor</linktext>
+    </link>
+    <link href="../patterns/observability/c-p-single-channel-alert.dita">
+      <linktext>Single-Channel Alert Aggregation</linktext>
+    </link>
+    <link href="../patterns/observability/c-p-structured-log-correlation.dita">
+      <linktext>Structured Log Correlation</linktext>
+    </link>
+    <link href="../patterns/incident/c-p-post-incident-runbook-update.dita">
+      <linktext>Post-Incident Runbook Update</linktext>
+    </link>
+  </related-links>
+
+</troubleshooting>

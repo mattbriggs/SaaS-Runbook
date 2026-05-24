@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
+<concept id="pattern-lifecycle" outputclass="process">
+  <title>Pattern Lifecycle</title>
+  <shortdesc>The stages a pattern moves through from initial identification to active use
+    to retirement, and the criteria for advancing a pattern between stages.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="process"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <conbody>
+
+    <section id="overview">
+      <title>Overview</title>
+      <p>Patterns in this library are not static. They are identified from operational
+        experience, validated in practice, refined by post-incident reviews, and eventually
+        retired when the operational context changes. The Pattern Lifecycle defines the
+        stages and criteria that govern this evolution.</p>
+      <p>The lifecycle has five stages: Identified, Draft, Emerging, Proven, and Retired.
+        A pattern's stage is recorded in the <codeph>maturity</codeph> metadata field
+        of its DITA topic. Only patterns at Emerging or Proven maturity are included
+        in the main library map.</p>
+      <image href="../../diagrams/png/d-pattern-lifecycle.png"
+        alt="Pattern lifecycle stages: Identified, Draft, Emerging, Proven, Retired"/>
+      <p>The diagram shows the five stages as a horizontal flow with advancement criteria
+        between each stage. A feedback arrow from Proven back to Draft indicates that a
+        Proven pattern can be regressed to Draft if a significant failure mode contradicts
+        its solution. A lateral arrow from any stage to Retired indicates that a pattern
+        can be retired at any point if its operational context no longer applies.</p>
+    </section>
+
+    <section id="stage-identified">
+      <title>Stage 1: Identified</title>
+      <p>A pattern is identified when a recurring problem is observed but has not yet been
+        fully documented. Identification typically happens in two scenarios:</p>
+      <ul>
+        <li>During a post-incident review: the root cause reveals a failure mode not
+          covered by any existing pattern, suggesting a new pattern is needed.</li>
+        <li>During design: a new operational challenge is anticipated before it becomes
+          an incident.</li>
+      </ul>
+      <p><b>Artifact</b>: A brief note in the post-incident record or a GitHub issue
+        labeled <codeph>pattern-candidate</codeph>. No DITA topic yet.</p>
+      <p><b>Advancement criteria</b>: The problem is clearly stated (one paragraph),
+        at least two instances of the problem have been observed (or one observed and
+        one anticipated), and the operator has a hypothesis for the solution.</p>
+    </section>
+
+    <section id="stage-draft">
+      <title>Stage 2: Draft</title>
+      <p>A Draft pattern has a DITA topic file created with the standard pattern template.
+        The Problem, Context, and Forces sections are complete. The Solution, Components,
+        and Implementation Steps may be partially complete or contain placeholder
+        text marked with DITA <codeph>&lt;draft-comment&gt;</codeph> elements.</p>
+      <p><b>File naming</b>: <codeph>draft-p-[pattern-name].dita</codeph> in the
+        appropriate layer directory. Draft patterns are not included in the main
+        <codeph>runbook.ditamap</codeph>.</p>
+      <p><b>Advancement criteria to Emerging</b>:</p>
+      <ul>
+        <li>All pattern sections are complete (no draft-comment placeholders).</li>
+        <li>The pattern has been applied once in a real or simulated operational
+          context.</li>
+        <li>The Mermaid diagram source file exists and is accurate.</li>
+        <li>At least one related pattern is identified and cross-linked.</li>
+      </ul>
+    </section>
+
+    <section id="stage-emerging">
+      <title>Stage 3: Emerging</title>
+      <p>An Emerging pattern is fully documented and has been applied at least once. It is
+        included in the main library map and may be cited in the grammar and playbooks.
+        However, it has not yet accumulated enough operational history to be considered
+        Proven.</p>
+      <p><b>Metadata</b>: <codeph>maturity: emerging</codeph> in the pattern topic.</p>
+      <p><b>Advancement criteria to Proven</b>:</p>
+      <ul>
+        <li>The pattern has been applied in at least three distinct operational contexts
+          (for a solo operator, this means three separate scenarios or the pattern
+          has been in active use for at least six months).</li>
+        <li>At least one post-incident review has validated the pattern's solution
+          against a real failure mode.</li>
+        <li>No post-incident review has contradicted the pattern's core solution.</li>
+      </ul>
+    </section>
+
+    <section id="stage-proven">
+      <title>Stage 4: Proven</title>
+      <p>A Proven pattern has been validated against real operational conditions. Its
+        solution reliably resolves the described problem in the described context. The
+        pattern is stable: changes to a Proven pattern require explicit review and
+        a new validation entry in the Validation Status section.</p>
+      <p><b>Metadata</b>: <codeph>maturity: proven</codeph> in the pattern topic.
+        <codeph>validation-status: validated</codeph>.</p>
+      <p><b>Regression criteria</b>: A Proven pattern is regressed to Draft (and its
+        map entry flagged as <codeph>draft-comment</codeph>) if a post-incident review
+        demonstrates that the pattern's solution does not apply to a new failure mode
+        that falls within the pattern's stated context. The regression triggers a
+        full review of the pattern's Problem, Context, and Solution sections.</p>
+    </section>
+
+    <section id="stage-retired">
+      <title>Stage 5: Retired</title>
+      <p>A pattern is retired when its operational context no longer applies. Common
+        retirement triggers:</p>
+      <ul>
+        <li>The underlying technology is replaced (for example, if the product migrates
+          from GitHub Actions to a different CI system, the Branch Per Environment pattern
+          may need to be retired and replaced with a new pattern for the new system).</li>
+        <li>The pattern's problem is solved at a platform level (for example, if the
+          hosting platform automatically handles health check recovery, the Health-Check-
+          Driven Recovery pattern's implementation steps become irrelevant).</li>
+        <li>The operational context changes significantly (for example, if a second
+          developer joins, the solo-operator assumptions in several patterns become
+          invalid).</li>
+      </ul>
+      <p><b>Retirement procedure</b>:</p>
+      <ol>
+        <li>Change the DITA topic <codeph>maturity</codeph> metadata to
+          <codeph>retired</codeph>.</li>
+        <li>Add a <codeph>&lt;draft-comment&gt;</codeph> at the top of the conbody:
+          <codeph>&lt;!-- RETIRED [DATE]: [reason]. Replaced by [new pattern] if
+            applicable. --&gt;</codeph></li>
+        <li>Remove the pattern's <codeph>&lt;topicref&gt;</codeph> from the main map.
+          The DITA file is retained in the repository as a historical record.</li>
+        <li>Update all cross-references from other patterns to point to the replacement
+          pattern or remove the reference.</li>
+        <li>Commit the retirement as: <codeph>docs: retire pattern [name] [date]
+          [reason]</codeph></li>
+      </ol>
+    </section>
+
+    <section id="lifecycle-stewardship">
+      <title>Lifecycle Stewardship for a Solo Operator</title>
+      <p>For a solo operator, formal pattern review boards are impractical. Instead, the
+        lifecycle is governed by three triggers:</p>
+      <dl>
+        <dlentry>
+          <dt>Post-incident review</dt>
+          <dd>Every post-incident review should assess whether the relevant pattern's
+            solution worked as described. Validation updates go into the pattern's
+            Validation Status section. If the solution did not apply, a regression
+            review is triggered.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Quarterly runbook audit</dt>
+          <dd>During the quarterly audit (see Solution Lifecycle governance activities),
+            review all patterns for maturity advancement criteria. Advance Draft → Emerging
+            and Emerging → Proven when criteria are met. Flag patterns for retirement
+            review when the operational context has changed.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Stack change</dt>
+          <dd>Any significant change to the baseline stack (new hosting platform, new
+            database, new CI system) triggers a targeted review of all patterns that
+            cite the changed component. Update implementation steps and stack
+            configuration sections. Assess whether any patterns need to be
+            retired.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+  </conbody>
+
+  <related-links>
+    <link href="c-solution-lifecycle.dita">
+      <linktext>Solution Lifecycle</linktext>
+    </link>
+    <link href="../patterns/incident/c-p-post-incident-runbook-update.dita">
+      <linktext>Post-Incident Runbook Update</linktext>
+    </link>
+    <link href="../grammar/r-grammar-reference.dita">
+      <linktext>Grammar Reference Table (maturity levels)</linktext>
+    </link>
+  </related-links>
+
+</concept>

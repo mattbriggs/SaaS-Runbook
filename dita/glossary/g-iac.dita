@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glossentry PUBLIC "-//OASIS//DTD DITA Glossary Entry//EN" "glossentry.dtd">
+<glossentry id="g-iac">
+  <glossterm>Infrastructure as Code (IaC)</glossterm>
+  <glossdef>The practice of defining and provisioning cloud infrastructure resources
+    (networks, storage buckets, database instances, DNS records) using declarative
+    configuration files stored in version control, rather than through manual console
+    operations. Changes to infrastructure are applied by running the IaC tool against
+    the configuration files, which ensures repeatability and a full audit trail of
+    infrastructure changes in git history.</glossdef>
+  <glossBody>
+    <glossUsage>Implemented via the Infrastructure as Code pattern using Terraform with an
+      S3 remote state backend and DynamoDB state locking. The IaC configuration covers
+      all non-ephemeral infrastructure: S3 buckets, IAM roles, backup replication rules,
+      DNS records, and network configurations. Ephemeral resources created by the CI/CD
+      pipeline (container images, preview environments) are not managed by IaC.</glossUsage>
+    <glossScopeNote>IaC does not replace the Secrets Per Environment pattern. Secrets
+      (API keys, database passwords) are stored in GitHub Environment secrets, not in
+      Terraform state or configuration files.</glossScopeNote>
+  </glossBody>
+</glossentry>

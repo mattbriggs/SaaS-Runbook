@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
+<concept id="grammar-overview" outputclass="concept">
+  <title>Pattern Grammar Overview</title>
+  <shortdesc>The pattern grammar defines how individual patterns combine into coherent
+    solutions—specifying which patterns must be in place before others can function, and
+    which patterns compose naturally to solve larger operational problems.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="concept"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <conbody>
+
+    <section id="what-is-a-pattern-grammar">
+      <title>What Is a Pattern Grammar?</title>
+      <p>In Christopher Alexander's pattern language theory, a grammar specifies how
+        patterns at different scales combine. Larger-scale patterns create the context
+        in which smaller-scale patterns operate. Smaller-scale patterns refine and
+        complete the solution established by larger-scale ones. Together, a set of
+        correctly sequenced patterns produces a solution that no single pattern could
+        provide.</p>
+      <p>This grammar defines three structural elements for the Solo SaaS Operations
+        Pattern Library:</p>
+      <ol>
+        <li><b>Layers</b> — the six pattern layers (Infrastructure, CI/CD, Reliability,
+          Observability, Incident Response, Integration), each representing a different
+          operational concern. Layers must generally be established in order: you cannot
+          implement CI/CD patterns before Infrastructure patterns are in place.</li>
+        <li><b>Dependencies</b> — specific patterns that must be in place before
+          another pattern can be applied. For example, Zero-Touch Deployment depends on
+          Branch Per Environment and Container-First Development.</li>
+        <li><b>Sequences</b> — named combinations of patterns that together solve a
+          common operational scenario (for example, the "New SaaS Setup" sequence or
+          the "Incident Response" sequence).</li>
+      </ol>
+    </section>
+
+    <section id="layer-ordering">
+      <title>Layer Ordering</title>
+      <p>The six layers form a partial order. Lower layers must be established before
+        higher layers can be implemented reliably.</p>
+      <ol>
+        <li><b>Layer 1: Infrastructure</b> — establishes the physical and service
+          foundation. All other layers depend on this layer.</li>
+        <li><b>Layer 2: CI/CD</b> — establishes the delivery pipeline. Reliability
+          and Observability patterns depend on a functioning pipeline.</li>
+        <li><b>Layer 3: Reliability</b> and <b>Layer 4: Observability</b> — these
+          layers are parallel and independent of each other but both depend on
+          Layers 1–2. Implement both before going to production.</li>
+        <li><b>Layer 5: Incident Response</b> — depends on Observability (you need
+          alerts to detect incidents) and Reliability (you need health checks to
+          confirm restoration).</li>
+        <li><b>Layer 6: Integration</b> — depends on Infrastructure (secrets management)
+          and CI/CD (deployment). Can be implemented independently of Reliability and
+          Observability but should not reach production without them.</li>
+      </ol>
+    </section>
+
+    <section id="grammar-diagram">
+      <title>Pattern Grammar Diagram</title>
+      <image href="../../diagrams/png/d-grammar-overview.png"
+        alt="Layer dependency graph showing the six pattern layers and their relationships"/>
+      <p>The diagram shows the six layers as nodes in a dependency graph. Directed
+        edges indicate "must be established before" relationships. Infrastructure points
+        to all other layers. CI/CD points to Reliability, Observability, and Integration.
+        Observability points to Incident Response. Reliability points to Incident
+        Response. The Integration layer is shown with no outgoing dependencies—it is
+        a terminal layer that can be implemented at any point after Infrastructure is
+        in place.</p>
+    </section>
+
+    <section id="dependency-rules">
+      <title>Dependency Rules</title>
+      <p>The following dependency rules constrain pattern application. If a prerequisite
+        pattern is not in place, the dependent pattern will be incomplete or
+        ineffective.</p>
+      <table>
+        <tgroup cols="3">
+          <colspec colname="c1" colwidth="30*"/>
+          <colspec colname="c2" colwidth="30*"/>
+          <colspec colname="c3" colwidth="40*"/>
+          <thead>
+            <row>
+              <entry>Pattern</entry>
+              <entry>Depends on</entry>
+              <entry>Why</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Zero-Touch Deployment</entry>
+              <entry>Branch Per Environment; Container-First Development;
+                Idempotent Migration</entry>
+              <entry>The pipeline needs a branch trigger, a container artifact,
+                and a safe migration step</entry>
+            </row>
+            <row>
+              <entry>Preview Environment Gate</entry>
+              <entry>Branch Per Environment; Secrets Per Environment</entry>
+              <entry>PR previews use the preview environment's secrets and
+                branch configuration</entry>
+            </row>
+            <row>
+              <entry>Idempotent Migration</entry>
+              <entry>Container-First Development</entry>
+              <entry>Migrations run as one-off containers using the application
+                image</entry>
+            </row>
+            <row>
+              <entry>Health-Check-Driven Recovery</entry>
+              <entry>Container-First Development</entry>
+              <entry>Health check is defined in the Dockerfile and consumed by
+                the container runtime</entry>
+            </row>
+            <row>
+              <entry>Automated Backup Sentinel</entry>
+              <entry>Three-Two-One Backup; Infrastructure as Code</entry>
+              <entry>Backup storage destinations (S3 buckets) are defined in IaC;
+                the sentinel writes to the topology defined by the backup pattern</entry>
+            </row>
+            <row>
+              <entry>External Monitoring Anchor</entry>
+              <entry>Health-Check-Driven Recovery</entry>
+              <entry>The uptime monitor polls the health endpoint defined by the
+                recovery pattern</entry>
+            </row>
+            <row>
+              <entry>Single-Channel Alert Aggregation</entry>
+              <entry>External Monitoring Anchor</entry>
+              <entry>The external monitor is one of the alert sources aggregated
+                in the channel</entry>
+            </row>
+            <row>
+              <entry>AI-Assisted Triage</entry>
+              <entry>Structured Log Correlation; Single-Channel Alert Aggregation</entry>
+              <entry>Triage requires structured log evidence and the alert context
+                from the single channel</entry>
+            </row>
+            <row>
+              <entry>Structured Incident Response</entry>
+              <entry>AI-Assisted Triage; Single-Channel Alert Aggregation;
+                Health-Check-Driven Recovery</entry>
+              <entry>Incident response uses the triage pattern, alert channel,
+                and health check for restoration confirmation</entry>
+            </row>
+            <row>
+              <entry>Post-Incident Runbook Update</entry>
+              <entry>Structured Incident Response</entry>
+              <entry>Update is triggered by the Resolve phase of structured
+                response</entry>
+            </row>
+            <row>
+              <entry>Payment API Idempotency</entry>
+              <entry>Credential Isolation; Secrets Per Environment</entry>
+              <entry>Payment API keys must be environment-isolated before
+                idempotency keys are meaningful</entry>
+            </row>
+            <row>
+              <entry>Webhook Signature Verification</entry>
+              <entry>Credential Isolation</entry>
+              <entry>Webhook signing secrets must be environment-isolated</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="grammar-usage">
+      <title>Using the Grammar</title>
+      <p>To use the grammar when planning a new deployment or feature:</p>
+      <ol>
+        <li>Identify which layer the new capability belongs to.</li>
+        <li>Check the dependency rules for each pattern in that layer.</li>
+        <li>Verify that all prerequisite patterns are implemented. If any are missing,
+          implement them first.</li>
+        <li>Consult the <xref href="c-grammar-sequences.dita">Pattern Sequences</xref>
+          topic to find the named sequence that matches your scenario.</li>
+        <li>Follow the sequence's pattern list in order. Do not skip patterns; each one
+          provides a capability that subsequent patterns depend on.</li>
+      </ol>
+    </section>
+
+  </conbody>
+
+  <related-links>
+    <link href="c-grammar-layers.dita">
+      <linktext>Pattern Layers</linktext>
+    </link>
+    <link href="c-grammar-sequences.dita">
+      <linktext>Pattern Sequences</linktext>
+    </link>
+    <link href="r-grammar-reference.dita">
+      <linktext>Grammar Reference Table</linktext>
+    </link>
+  </related-links>
+
+</concept>

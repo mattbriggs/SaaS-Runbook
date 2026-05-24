@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
+<concept id="p-preview-environment-gate" outputclass="pattern">
+  <title>Preview Environment Gate</title>
+  <shortdesc>Deploy every pull request to a temporary, production-like environment before
+    merging, so user-visible behavior can be verified against real infrastructure
+    constraints.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="use-case-type"      content="quality-assurance"/>
+      <othermeta name="maturity"           content="proven"/>
+      <othermeta name="validation-status"  content="validated"/>
+      <othermeta name="pattern-layer"      content="cicd"/>
+      <othermeta name="information-type"   content="pattern"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <conbody>
+
+    <section id="problem">
+      <title>Problem</title>
+      <p>Tests verify code logic, not user-visible behavior in a production-like environment.
+        A FastAPI endpoint that passes all unit tests may fail when served behind a CDN that
+        strips certain headers. An Astro page that renders correctly in development may
+        display incorrectly when built with production environment variables. These failures
+        surface only in an environment that mirrors production closely enough.</p>
+      <p>For a solo developer, there is no code reviewer to provide a second pair of eyes
+        on deployed behavior. The preview environment compensates by making deployed behavior
+        observable before it reaches production.</p>
+    </section>
+
+    <section id="context">
+      <title>Context</title>
+      <p>This pattern applies to changes that affect user-visible behavior: UI changes,
+        API contract changes, authentication flows, and payment integrations. It is most
+        valuable for Astro front-end changes, where static build output can differ
+        significantly from development behavior. It requires a hosting provider that
+        supports per-PR preview deployments (Cloudflare Pages, Netlify, Vercel) for the
+        Astro frontend, and a mechanism to deploy the FastAPI backend to a preview
+        subdomain.</p>
+    </section>
+
+    <section id="forces">
+      <title>Forces</title>
+      <ul>
+        <li><b>Confidence</b>: Previewing in a real environment catches integration
+          failures that tests miss.</li>
+        <li><b>Cost</b>: Preview environments consume compute. Short-lived environments
+          that are destroyed after PR merge minimize cost.</li>
+        <li><b>Preview database</b>: Preview environments need their own database. Sharing
+          the staging database between all previews creates data conflicts. Seeding a
+          fresh database per preview adds pipeline complexity.</li>
+        <li><b>URL management</b>: Preview URLs must be deterministic and communicated
+          back to the developer (as a PR comment).</li>
+      </ul>
+    </section>
+
+    <section id="solution">
+      <title>Solution</title>
+      <p>Use the hosting provider's native preview deployment for the Astro frontend:
+        Cloudflare Pages, Netlify, and Vercel all create a per-PR preview URL automatically
+        on PR open and update it on each push. Configure the preview to use the preview
+        environment's API URL as a build-time environment variable.</p>
+      <p>For the FastAPI backend, deploy a preview instance to a subdomain keyed to the
+        PR number: <codeph>pr-{number}-api.preview.example.com</codeph>. Use the
+        <codeph>preview</codeph> GitHub Environment secrets for this deployment. Destroy
+        the preview backend automatically when the PR is closed or merged.</p>
+      <p>Post the preview URLs as a PR comment using the GitHub Actions
+        <codeph>actions/github-script</codeph> action. Include the frontend URL, the
+        backend health endpoint URL, and the Swagger UI URL for manual API testing.</p>
+    </section>
+
+    <section id="architecture-diagram">
+      <title>Architecture Diagram</title>
+      <image href="../../../diagrams/png/d-preview-environment-gate.png"
+        alt="PR lifecycle showing automatic preview deploy on open and teardown on close"/>
+      <p>The diagram shows the PR lifecycle. When a PR is opened, two parallel deployments
+        trigger: the Astro build deploys to the CDN provider's preview URL, and the FastAPI
+        container deploys to the preview subdomain. The GitHub Actions bot posts both URLs
+        as a PR comment. When the PR is merged or closed, a cleanup workflow destroys the
+        FastAPI preview container. The Astro preview is managed by the CDN provider and
+        cleaned up automatically.</p>
+    </section>
+
+    <section id="components">
+      <title>Components</title>
+      <table>
+        <tgroup cols="4">
+          <colspec colname="c1" colwidth="22*"/>
+          <colspec colname="c2" colwidth="25*"/>
+          <colspec colname="c3" colwidth="28*"/>
+          <colspec colname="c4" colwidth="25*"/>
+          <thead>
+            <row>
+              <entry>Component</entry>
+              <entry>Role</entry>
+              <entry>Stack-specific notes</entry>
+              <entry>Options or variants</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Cloudflare Pages preview</entry>
+              <entry>Deploys Astro frontend per PR</entry>
+              <entry>Built-in PR preview. Preview URL:
+                <codeph>{branch}.pages.dev</codeph>. Uses build environment variable
+                <codeph>PUBLIC_API_URL</codeph> pointing to the PR's backend preview.</entry>
+              <entry>Netlify Deploy Previews; Vercel Preview Deployments</entry>
+            </row>
+            <row>
+              <entry>Preview FastAPI container</entry>
+              <entry>Deploys backend for PR preview</entry>
+              <entry>Deploy to a preview subdomain via Fly.io, Render, or ECS with a
+                PR-specific service name. Connect to the shared preview PostgreSQL and
+                Neo4j instances (in a PR-specific schema or namespace).</entry>
+              <entry>Railway preview environments; ephemeral K8s namespace</entry>
+            </row>
+            <row>
+              <entry>Preview database strategy</entry>
+              <entry>Isolates preview data</entry>
+              <entry>Use PostgreSQL schemas per PR (<codeph>CREATE SCHEMA pr_123</codeph>)
+                or a shared preview database reset to a fixture state on each PR deploy.</entry>
+              <entry>Branching databases (Neon, PlanetScale) for true per-PR isolation</entry>
+            </row>
+            <row>
+              <entry>PR comment bot</entry>
+              <entry>Posts preview URLs to the PR</entry>
+              <entry>Use <codeph>actions/github-script</codeph> to post a formatted
+                comment with frontend URL, API health URL, and Swagger UI URL.</entry>
+              <entry>actions/comment-pull-request; custom GitHub App</entry>
+            </row>
+            <row>
+              <entry>Cleanup workflow</entry>
+              <entry>Destroys preview resources on PR close</entry>
+              <entry>Trigger on <codeph>pull_request: [closed]</codeph>. Destroys the
+                FastAPI preview container and drops the PR-specific PostgreSQL schema.</entry>
+              <entry>N/A</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="implementation-steps">
+      <title>Implementation Steps</title>
+      <ol>
+        <li>Connect the GitHub repository to Cloudflare Pages (or equivalent). Enable
+          "Preview Deployments" in the Pages project settings. Astro preview deployments
+          are now automatic on PR open.</li>
+        <li>Create <codeph>.github/workflows/deploy-preview-backend.yml</codeph> triggered
+          on <codeph>pull_request: [opened, synchronize]</codeph>. The workflow deploys
+          the FastAPI container to a PR-specific preview environment.</li>
+        <li>Configure the preview backend environment variable
+          <codeph>DB_SCHEMA=pr_${{ github.event.pull_request.number }}</codeph>. Modify
+          the FastAPI startup event to create this schema if it does not exist and run
+          <codeph>alembic upgrade head</codeph> against it.</li>
+        <li>Add a step to post a PR comment with the preview URLs using
+          <codeph>actions/github-script</codeph>.</li>
+        <li>Create <codeph>.github/workflows/cleanup-preview.yml</codeph> triggered on
+          <codeph>pull_request: [closed]</codeph>. The cleanup workflow destroys the
+          preview container and drops the PR schema.</li>
+        <li>Set the Astro build environment variable <codeph>PUBLIC_API_URL</codeph>
+          to the PR-specific backend URL in the Cloudflare Pages build settings. Use
+          a preview-environment-specific value that points to the preview backend
+          subdomain pattern.</li>
+      </ol>
+    </section>
+
+    <section id="stack-configuration">
+      <title>Stack Configuration</title>
+      <p><b>PR comment step</b>:</p>
+      <codeblock xml:space="preserve">- name: Post preview URLs
+  uses: actions/github-script@v7
+  with:
+    script: |
+      const pr = context.payload.pull_request.number;
+      const apiUrl = `https://pr-${pr}-api.preview.example.com`;
+      github.rest.issues.createComment({
+        ...context.repo,
+        issue_number: pr,
+        body: `## Preview Deployed\n- **Frontend**: https://pr-${pr}.pages.dev\n- **API Health**: ${apiUrl}/health\n- **API Docs**: ${apiUrl}/docs`
+      });</codeblock>
+      <p><b>Neon database branching</b> (preferred variant for data isolation):</p>
+      <codeblock xml:space="preserve">- name: Create Neon branch
+  run: |
+    neonctl branches create \
+      --project-id ${{ secrets.NEON_PROJECT_ID }} \
+      --name pr-${{ github.event.pull_request.number }} \
+      --parent main</codeblock>
+    </section>
+
+    <section id="variants">
+      <title>Variants and Options</title>
+      <dl>
+        <dlentry>
+          <dt>Neon database branching</dt>
+          <dd>Neon (serverless PostgreSQL) supports database branching: each PR gets its own
+            database branch forked from the main branch snapshot. This provides true per-PR
+            data isolation with zero migration effort. The most complete preview isolation
+            available without running separate database instances.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Shared preview environment</dt>
+          <dd>For teams with limited preview compute budget, use a single shared preview
+            environment (the <codeph>preview</codeph> branch environment) rather than
+            per-PR previews. This is the minimum viable preview setup: only one PR can
+            be in preview at a time, but the cost is minimal.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+    <section id="related-patterns">
+      <title>Related Patterns</title>
+      <ul>
+        <li><xref href="c-p-branch-per-environment.dita">Branch Per Environment</xref> —
+          the preview branch is the persistent staging environment; PR previews are
+          ephemeral overlays.</li>
+        <li><xref href="c-p-idempotent-migration.dita">Idempotent Migration</xref> —
+          migrations run against the preview database must be idempotent because they
+          may be re-applied on each PR push.</li>
+        <li><xref href="../infrastructure/c-p-secrets-per-environment.dita">Secrets Per
+          Environment</xref> — preview deployments use the preview environment's secrets,
+          never production secrets.</li>
+      </ul>
+    </section>
+
+    <section id="validation-status">
+      <title>Validation Status</title>
+      <dl>
+        <dlentry><dt>Status</dt><dd>Validated</dd></dlentry>
+        <dlentry><dt>Date</dt><dd>2026-05-23</dd></dlentry>
+        <dlentry><dt>Reviewer</dt><dd>Solo Operator Review, Initial Release</dd></dlentry>
+        <dlentry><dt>Notes</dt>
+          <dd>Cloudflare Pages and Netlify preview deployment behavior validated.
+            Neon database branching recommended as the preferred database isolation
+            strategy after evaluating schema-based and shared-database approaches.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+  </conbody>
+</concept>

@@ -1,0 +1,53 @@
+flowchart TD
+    subgraph L1["Layer 1: Infrastructure\n(foundation — all others depend on this)"]
+        MSF[Managed Service First]
+        CF[Container-First]
+        IaC2[Infrastructure as Code]
+        SPE[Secrets Per Environment]
+    end
+
+    subgraph L2["Layer 2: CI/CD\n(depends on Infrastructure)"]
+        BPE[Branch Per Environment]
+        ZTD[Zero-Touch Deployment]
+        PEG[Preview Environment Gate]
+        IM[Idempotent Migration]
+    end
+
+    subgraph L3["Layer 3: Reliability\n(depends on CI/CD)"]
+        HCR[Health-Check Recovery]
+        ABS[Automated Backup Sentinel]
+        TTO[Three-Two-One Backup]
+    end
+
+    subgraph L4["Layer 4: Observability\n(depends on Infrastructure)"]
+        SCA[Single-Channel Alert]
+        EMA[External Monitoring Anchor]
+        SLC[Structured Log Correlation]
+    end
+
+    subgraph L5["Layer 5: Incident Response\n(depends on Observability)"]
+        AAT[AI-Assisted Triage]
+        SIR[Structured Incident Response]
+        PIR[Post-Incident Runbook Update]
+    end
+
+    subgraph L6["Layer 6: Integration\n(depends on Infrastructure + CI/CD)"]
+        PAI[Payment API Idempotency]
+        WSV[Webhook Signature Verification]
+        CI2[Credential Isolation]
+    end
+
+    L1 --> L2
+    L1 --> L4
+    L2 --> L3
+    L4 --> L5
+    L1 --> L6
+    L2 --> L6
+    L5 --> PIR
+
+    style L1 fill:#1a2a4a,color:#eee
+    style L2 fill:#1a3a2a,color:#eee
+    style L3 fill:#3a2a1a,color:#eee
+    style L4 fill:#2a1a3a,color:#eee
+    style L5 fill:#3a1a2a,color:#eee
+    style L6 fill:#2a3a1a,color:#eee

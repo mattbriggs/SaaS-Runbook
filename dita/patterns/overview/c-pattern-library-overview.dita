@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
+<concept id="pattern-library-overview" outputclass="overview">
+  <title>Solo SaaS Operations Pattern Library</title>
+  <shortdesc>A structured collection of proven operational patterns for maintaining a solo-developer
+    SaaS product—enabling consistent, AI-augmented decision-making across the full stack.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="concept"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+      <othermeta name="version" content="1.0"/>
+    </metadata>
+    <critdates>
+      <created date="2026-05-23"/>
+    </critdates>
+  </prolog>
+
+  <conbody>
+
+    <section id="purpose">
+      <title>Purpose</title>
+      <p>This pattern library provides the vocabulary, reasoning structures, and reusable solutions
+        that a single developer needs to maintain a production SaaS with confidence. It applies
+        Christopher Alexander's pattern language theory—originally developed for architecture and
+        urban design—to software operations: each pattern names a recurring problem, articulates
+        the forces in tension, and describes the repeatable solution that resolves those forces.</p>
+      <p>The library targets a specific operational context: one operator, an AI assistant as a
+        first-line collaborator, and a modern cloud-native stack. Its goal is not to eliminate
+        judgment, but to make judgment faster and more consistent by giving the operator a shared
+        language and a tested library of moves.</p>
+    </section>
+
+    <section id="scope">
+      <title>Scope and Stack</title>
+      <p>All patterns in this library assume the following baseline stack and constraints.</p>
+      <dl>
+        <dlentry>
+          <dt>Backend</dt>
+          <dd>FastAPI served via Uvicorn or Gunicorn+Uvicorn, packaged as a Docker image.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Frontend</dt>
+          <dd>Astro static site, deployed to a CDN-backed host (Cloudflare Pages, Netlify, or
+            Vercel).</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Data layer</dt>
+          <dd>PostgreSQL for relational data; Neo4j for graph data. Both run as managed services or
+            Docker containers.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>CI/CD</dt>
+          <dd>GitHub Actions with branch-based environment promotion (dev → preview → main →
+            production).</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Infrastructure</dt>
+          <dd>Managed cloud services (AWS, Azure, Cloudflare) provisioned with Terraform or
+            equivalent IaC.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Operator model</dt>
+          <dd>One developer. AI assistants (Claude, Copilot) serve as first-line triage support and
+            documentation collaborators, not autonomous agents.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+    <section id="alexander-basis">
+      <title>Christopher Alexander's Pattern Language</title>
+      <p>In <cite>A Pattern Language</cite> (1977), Alexander defined a pattern as a three-part
+        structure: a <term>context</term> in which the problem appears, the <term>forces</term> in
+        tension within that context, and the <term>solution</term> that balances those forces.
+        Patterns are not isolated procedures—they form a language. Each pattern references others;
+        together they compose solutions to complex problems that no single pattern could resolve
+        alone.</p>
+      <p>This library adopts that structure directly. A solo operator navigating a production
+        incident does not need a 300-step runbook. They need a small number of well-named patterns
+        that tell them which move to make and why, and that chain together into a coherent response
+        strategy. The pattern grammar (Part 3 of this library) defines how patterns combine.</p>
+    </section>
+
+    <section id="horne-information-types">
+      <title>Information Types in This Library</title>
+      <p>Topics follow Robert E. Horne's five information types, realized as DITA 1.3 topic
+        subtypes via the <xmlatt>outputclass</xmlatt> attribute. No DITA specializations are
+        introduced; all topics conform to the standard OASIS DTDs.</p>
+      <simpletable>
+        <sthead>
+          <stentry>Information type</stentry>
+          <stentry>DITA topic type</stentry>
+          <stentry><xmlatt>outputclass</xmlatt></stentry>
+          <stentry>Used for</stentry>
+        </sthead>
+        <strow>
+          <stentry>Principle</stentry>
+          <stentry><codeph>&lt;concept&gt;</codeph></stentry>
+          <stentry><codeph>principle</codeph></stentry>
+          <stentry>Rules that constrain every decision (e.g., "automate or document")</stentry>
+        </strow>
+        <strow>
+          <stentry>Concept</stentry>
+          <stentry><codeph>&lt;concept&gt;</codeph></stentry>
+          <stentry><codeph>concept</codeph></stentry>
+          <stentry>Pattern definitions, grammar descriptions, lifecycle overviews</stentry>
+        </strow>
+        <strow>
+          <stentry>Pattern</stentry>
+          <stentry><codeph>&lt;concept&gt;</codeph></stentry>
+          <stentry><codeph>pattern</codeph></stentry>
+          <stentry>Individual pattern topics</stentry>
+        </strow>
+        <strow>
+          <stentry>Process</stentry>
+          <stentry><codeph>&lt;concept&gt;</codeph></stentry>
+          <stentry><codeph>process</codeph></stentry>
+          <stentry>How-it-works explanations (lifecycle stages, pipeline flow)</stentry>
+        </strow>
+        <strow>
+          <stentry>Procedure</stentry>
+          <stentry><codeph>&lt;task&gt;</codeph></stentry>
+          <stentry><codeph>procedure</codeph></stentry>
+          <stentry>Step-by-step playbook tasks</stentry>
+        </strow>
+        <strow>
+          <stentry>Fact</stentry>
+          <stentry><codeph>&lt;reference&gt;</codeph></stentry>
+          <stentry><codeph>fact</codeph></stentry>
+          <stentry>Reference tables, grammar lookup tables, configuration values</stentry>
+        </strow>
+      </simpletable>
+    </section>
+
+    <section id="library-structure">
+      <title>Library Structure</title>
+      <p>The library is organized into seven parts, each addressing a distinct concern.</p>
+      <ol>
+        <li><b>Pattern Library</b> — this overview and the governing principles.</li>
+        <li><b>Patterns</b> — twenty patterns organized in six layers: Infrastructure, CI/CD,
+          Reliability, Observability, Incident Response, and Integration.</li>
+        <li><b>Pattern Grammar</b> — rules for combining patterns into coherent solutions,
+          including layer sequencing and common pattern sequences.</li>
+        <li><b>Solution Playbook</b> — five end-to-end playbooks, each composed from multiple
+          patterns, covering initial stack setup, production deployment, incident response, backup
+          and restore, and integration onboarding.</li>
+        <li><b>Lifecycles</b> — the solution lifecycle (how a deployed SaaS evolves) and the
+          pattern lifecycle (how patterns are identified, validated, and retired).</li>
+        <li><b>Troubleshooting</b> — structured troubleshooting topics for the three highest-risk
+          failure modes: deployment failures, database issues, and monitoring gaps.</li>
+        <li><b>Glossary</b> — definitions for all domain-specific terms used in the library.</li>
+      </ol>
+    </section>
+
+    <section id="how-to-use">
+      <title>How to Use This Library</title>
+      <p>Use the library in three modes.</p>
+      <dl>
+        <dlentry>
+          <dt>Design mode</dt>
+          <dd>When planning a new capability or change, consult the Pattern Grammar to identify
+            which layer you are working in and which pattern sequence applies. Start from the
+            grammar, not from individual patterns.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Execution mode</dt>
+          <dd>When performing a known operation (deployment, restore, onboarding an integration),
+            go directly to the relevant Solution Playbook task. The playbook cites the patterns it
+            applies so you can cross-reference if a step requires explanation.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Triage mode</dt>
+          <dd>When an incident occurs, begin with the <xref
+              href="../../patterns/incident/c-p-ai-assisted-triage.dita"/> pattern, then use the
+            Troubleshooting section to navigate to the specific failure domain.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+    <section id="ai-collaboration">
+      <title>AI Collaboration Model</title>
+      <p>This library is designed to work with an AI assistant, not in place of one. The patterns
+        provide the vocabulary and reasoning structure; the AI provides rapid synthesis, code
+        generation, and first-line hypothesis testing. When prompting an AI assistant, reference
+        the pattern by name. For example: "I need to implement the Automated Backup Sentinel
+        pattern for PostgreSQL on AWS RDS." This grounds the AI's response in the constraints and
+        solution structure already established in the pattern.</p>
+      <p>Pattern names, component tables, and implementation steps are written to be paste-ready
+        into an AI prompt context. Mermaid diagrams are included as source files so AI assistants
+        can read and reason about architecture without additional explanation.</p>
+    </section>
+
+  </conbody>
+
+  <related-links>
+    <link href="c-pattern-library-principles.dita">
+      <linktext>Pattern Library Principles</linktext>
+    </link>
+    <link href="../../grammar/c-grammar-overview.dita">
+      <linktext>Pattern Grammar Overview</linktext>
+    </link>
+    <link href="../../lifecycle/c-pattern-lifecycle.dita">
+      <linktext>Pattern Lifecycle</linktext>
+    </link>
+  </related-links>
+
+</concept>

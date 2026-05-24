@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glossentry PUBLIC "-//OASIS//DTD DITA Glossary Entry//EN" "glossentry.dtd">
+<glossentry id="g-ci-cd">
+  <glossterm>CI/CD</glossterm>
+  <glossdef>Continuous Integration / Continuous Delivery (or Deployment). CI is the practice
+    of automatically building and testing every commit pushed to a shared branch. CD extends
+    CI by automatically delivering the built artifact to a target environment (delivery) or
+    deploying it to production without manual approval (deployment). In this runbook, CD
+    refers to continuous deployment via the five-stage GitHub Actions pipeline:
+    test → build → migrate → deploy → smoke.</glossdef>
+  <glossBody>
+    <glossUsage>The Zero-Touch Deployment, Branch Per Environment, Idempotent Migration,
+      and Preview Environment Gate patterns all operate within the CI/CD pipeline. The
+      pipeline is the primary mechanism for propagating changes from a developer's local
+      environment to production without manual server access.</glossUsage>
+    <glossScopeNote>In this library, "CI" refers specifically to the test and build stages.
+      "CD" refers to the migrate, deploy, and smoke stages. The rollback workflow is
+      outside the normal CD flow but is triggered by CD pipeline failures.</glossScopeNote>
+  </glossBody>
+</glossentry>

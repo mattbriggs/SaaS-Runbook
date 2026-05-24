@@ -1,0 +1,26 @@
+sequenceDiagram
+    participant Stripe
+    participant App as FastAPI /webhook/stripe
+    participant Handler as Event Handler
+    participant DB as PostgreSQL
+
+    Stripe->>App: POST /webhook/stripe\nHeaders: stripe-signature: t=...,v1=...\nBody: raw JSON bytes
+
+    App->>App: payload = await request.body()\nCapture raw bytes BEFORE any parsing\n(JSON parsing corrupts HMAC verification)
+
+    App->>App: sig_header = request.headers.get("stripe-signature")
+    App->>App: stripe.Webhook.construct_event(\npayload, sig_header, STRIPE_WEBHOOK_SECRET)
+
+    alt Signature valid + timestamp within 300s tolerance
+        App->>App: event = parsed Event object
+        App->>Handler: dispatch by event.type
+        Handler->>DB: idempotent upsert\n(event already processed? skip)
+        DB-->>Handler: result
+        Handler-->>App: processing complete
+        App-->>Stripe: HTTP 200 OK
+    else Signature invalid or timestamp stale
+        App-->>Stripe: HTTP 400 Bad Request
+        Note over App,Stripe: Stripe retries on non-200\nAttacker request discarded silently
+    end
+
+    Note over App: Never parse body before\ncapturing raw bytes\nstripe-signature covers raw payload

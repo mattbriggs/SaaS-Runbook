@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glossentry PUBLIC "-//OASIS//DTD DITA Glossary Entry//EN" "glossentry.dtd">
+<glossentry id="g-automation">
+  <glossterm>Automation</glossterm>
+  <glossdef>The replacement of a manually executed operational step with a machine-executed
+    equivalent that runs without operator intervention. In this runbook, automation is applied
+    at four levels: deployment (the CI/CD pipeline), recovery (health-check-driven restarts),
+    backup (scheduled GitHub Actions workflows), and alerting (threshold-based notifications).
+    A step that cannot be automated must be documented as a procedure in a playbook topic.</glossdef>
+  <glossBody>
+    <glossUsage>Used in the Automate or Document principle and the Zero-Touch Deployment
+      pattern. When a pattern's Implementation Steps include a shell command or GitHub
+      Actions snippet, that step is a candidate for automation.</glossUsage>
+    <glossScopeNote>Automation in this library refers exclusively to operational automation
+      (deployment, recovery, backup). Application business-logic automation is out of
+      scope.</glossScopeNote>
+  </glossBody>
+</glossentry>

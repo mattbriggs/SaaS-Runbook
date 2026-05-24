@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glossentry PUBLIC "-//OASIS//DTD DITA Glossary Entry//EN" "glossentry.dtd">
+<glossentry id="g-managed-service">
+  <glossterm>Managed Service</glossterm>
+  <glossdef>A cloud-hosted service for which the provider is responsible for infrastructure
+    operation, patching, scaling, and availability, while the consumer is responsible only
+    for configuration and the data stored in the service. Managed services eliminate the
+    operational burden of running and maintaining the underlying infrastructure. Examples
+    relevant to this runbook include RDS (managed PostgreSQL), Neo4j Aura (managed graph
+    database), Cloudflare (managed DNS and CDN), and GitHub Actions (managed CI/CD
+    runner).</glossdef>
+  <glossBody>
+    <glossUsage>The Managed Service First pattern provides a four-question evaluation gate
+      for choosing between a managed service and a self-hosted alternative. The default
+      answer is managed unless the self-hosted option is significantly cheaper at current
+      scale, the required features are unavailable in any managed offering, or a
+      compliance requirement mandates self-hosting.</glossUsage>
+    <glossScopeNote>Managed services introduce vendor dependency. The IaC pattern mitigates
+      lock-in risk by codifying all managed service configurations in Terraform, which
+      could be adapted to an equivalent provider. However, data migration costs mean
+      lock-in risk should be evaluated at selection time, not at migration time.</glossScopeNote>
+  </glossBody>
+</glossentry>

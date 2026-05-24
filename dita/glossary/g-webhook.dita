@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glossentry PUBLIC "-//OASIS//DTD DITA Glossary Entry//EN" "glossentry.dtd">
+<glossentry id="g-webhook">
+  <glossterm>Webhook</glossterm>
+  <glossdef>An HTTP callback mechanism in which an external service sends an HTTP POST
+    request to a pre-registered URL when a specific event occurs. The receiving application
+    (the webhook consumer) processes the payload and responds with HTTP 200 to acknowledge
+    receipt. Webhooks are the primary integration mechanism for event-driven communication
+    from third-party services: payment processors notify the application of payment
+    outcomes, source control platforms notify CI/CD pipelines of push events, and
+    monitoring services notify on-call channels of alert state changes.</glossdef>
+  <glossBody>
+    <glossUsage>The Webhook Signature Verification pattern addresses the security requirement
+      for webhook consumers: because any party can send an HTTP POST to a public endpoint,
+      the consumer must verify that each request originated from the expected provider
+      before processing it. Stripe signs webhook payloads with HMAC-SHA256 using a
+      webhook secret; the consumer validates the signature using
+      <codeph>stripe.Webhook.construct_event()</codeph> before processing the
+      event payload.</glossUsage>
+    <glossScopeNote>Webhook delivery is typically at-least-once (the provider will retry
+      on timeout or non-200 response). Webhook handlers must therefore be idempotent:
+      processing the same event twice must not result in a duplicate charge, duplicate
+      record, or duplicate side effect. The Payment API Idempotency pattern addresses
+      this for payment events.</glossScopeNote>
+  </glossBody>
+</glossentry>

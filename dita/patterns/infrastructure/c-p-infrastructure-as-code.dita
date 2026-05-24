@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
+<concept id="p-infrastructure-as-code" outputclass="pattern">
+  <title>Infrastructure as Code</title>
+  <shortdesc>Define every cloud resource in version-controlled configuration files, making the
+    infrastructure reproducible, auditable, and recoverable from a fresh cloud account.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="use-case-type"      content="infrastructure-management"/>
+      <othermeta name="maturity"           content="proven"/>
+      <othermeta name="validation-status"  content="validated"/>
+      <othermeta name="pattern-layer"      content="infrastructure"/>
+      <othermeta name="information-type"   content="pattern"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <conbody>
+
+    <section id="problem">
+      <title>Problem</title>
+      <p>Infrastructure configured through a cloud console is invisible to the developer until
+        something breaks. A load balancer rule created by hand, a security group opened to debug
+        an incident, or a DNS record added without documentation—each of these represents a gap
+        between what the system is and what anyone can verify it should be. For a solo operator,
+        there is no institutional memory to fill that gap.</p>
+      <p>When disaster strikes (account lock-out, region outage, accidental deletion), the
+        operator must reconstruct infrastructure from memory or from incomplete console logs.
+        This is slow, error-prone, and stressful.</p>
+    </section>
+
+    <section id="context">
+      <title>Context</title>
+      <p>This pattern applies to all cloud resources: compute, networking, storage, databases,
+        DNS, and managed services. It applies from the first provisioned resource. The cost of
+        retrofitting IaC to an existing environment is high; the cost of starting with IaC is
+        low. Assumed conditions: the operator uses a cloud provider that has a Terraform
+        provider, and the CI/CD pipeline can apply Terraform with appropriate credentials.</p>
+    </section>
+
+    <section id="forces">
+      <title>Forces</title>
+      <ul>
+        <li><b>Auditability</b>: IaC in Git provides a complete change history for every
+          infrastructure resource. The git log answers "who changed what and when" without
+          relying on cloud provider audit logs.</li>
+        <li><b>Reproducibility</b>: A fresh environment can be created from a
+          <codeph>terraform apply</codeph> without manual steps. This is the foundation of
+          disaster recovery and environment parity.</li>
+        <li><b>Drift risk</b>: Console changes that bypass IaC create drift. Drift makes
+          the IaC untrustworthy and eventually unusable if not caught early.</li>
+        <li><b>Learning curve</b>: Terraform has a meaningful learning curve. For a solo
+          developer new to IaC, the initial investment is real but one-time.</li>
+        <li><b>State management</b>: Terraform state files contain sensitive information and
+          must be stored securely. A corrupted or lost state file is a serious incident.</li>
+      </ul>
+    </section>
+
+    <section id="solution">
+      <title>Solution</title>
+      <p>Use Terraform as the IaC tool. Organize the Terraform configuration in a
+        <codeph>infra/</codeph> directory at the repository root. Use separate Terraform
+        workspaces or state files for dev, preview, and production environments. Store state
+        in a remote backend (S3 + DynamoDB for locking, or Terraform Cloud free tier).</p>
+      <p>Apply a strict policy: no cloud resource is created or modified manually. If an
+        emergency console change is made, a follow-up IaC commit must be created within 24
+        hours to capture it. Enable Terraform drift detection in the CI pipeline to catch
+        console changes automatically.</p>
+      <p>Use Terraform modules to group logically related resources. Common modules for the
+        baseline stack: <codeph>networking</codeph> (VPC, subnets, security groups),
+        <codeph>database</codeph> (RDS, Neo4j Aura), <codeph>compute</codeph> (ECS Fargate
+        or VM), <codeph>cdn</codeph> (Cloudflare DNS, Pages), and
+        <codeph>monitoring</codeph> (Datadog integration).</p>
+    </section>
+
+    <section id="architecture-diagram">
+      <title>Architecture Diagram</title>
+      <image href="../../../diagrams/png/d-infrastructure-as-code.png"
+        alt="GitOps flow from Terraform configuration in Git through CI plan and apply to cloud resources"/>
+      <p>The diagram shows the GitOps flow: a developer commits a Terraform change to the
+        infrastructure branch. The GitHub Actions workflow runs <codeph>terraform plan</codeph>
+        on pull request (producing a plan diff as a PR comment) and <codeph>terraform apply</codeph>
+        on merge to main. The state file is stored in S3. Any drift between the live cloud
+        state and the Terraform state is detected on a nightly plan run and surfaced as an
+        alert.</p>
+    </section>
+
+    <section id="components">
+      <title>Components</title>
+      <table>
+        <tgroup cols="4">
+          <colspec colname="c1" colwidth="22*"/>
+          <colspec colname="c2" colwidth="25*"/>
+          <colspec colname="c3" colwidth="28*"/>
+          <colspec colname="c4" colwidth="25*"/>
+          <thead>
+            <row>
+              <entry>Component</entry>
+              <entry>Role</entry>
+              <entry>Stack-specific notes</entry>
+              <entry>Options or variants</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Terraform core</entry>
+              <entry>IaC engine</entry>
+              <entry>Pin version in <codeph>.terraform-version</codeph> or
+                <codeph>required_version</codeph> block.</entry>
+              <entry>OpenTofu (open-source Terraform fork); Pulumi (code-first IaC)</entry>
+            </row>
+            <row>
+              <entry>Remote state backend</entry>
+              <entry>Stores Terraform state securely</entry>
+              <entry>AWS S3 bucket + DynamoDB table for state locking.
+                Bucket must have versioning and encryption enabled.</entry>
+              <entry>Terraform Cloud (free tier); Azure Blob Storage; GCS</entry>
+            </row>
+            <row>
+              <entry>Terraform modules</entry>
+              <entry>Reusable resource groups</entry>
+              <entry>One module per logical domain: networking, database,
+                compute, cdn, monitoring.</entry>
+              <entry>Terragrunt (DRY module composition)</entry>
+            </row>
+            <row>
+              <entry>GitHub Actions workflow</entry>
+              <entry>Runs plan and apply in CI</entry>
+              <entry>Use <codeph>hashicorp/setup-terraform</codeph> action.
+                Plan on PR; apply on merge.</entry>
+              <entry>Atlantis (PR-based Terraform automation)</entry>
+            </row>
+            <row>
+              <entry>Drift detection job</entry>
+              <entry>Detects console-vs-IaC divergence</entry>
+              <entry>Scheduled workflow runs <codeph>terraform plan</codeph> nightly.
+                Non-empty plan triggers a Slack alert.</entry>
+              <entry>driftctl; Terraform Cloud drift detection</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="implementation-steps">
+      <title>Implementation Steps</title>
+      <ol>
+        <li>Create an <codeph>infra/</codeph> directory in the repository root. Initialize
+          with <codeph>terraform init</codeph>. Add a <codeph>.gitignore</codeph> entry for
+          <codeph>.terraform/</codeph> and <codeph>*.tfstate</codeph> (local state is
+          never committed).</li>
+        <li>Create the remote state backend. For AWS: create an S3 bucket with versioning
+          enabled and a DynamoDB table for locking. Configure the backend in
+          <codeph>backend.tf</codeph>.</li>
+        <li>Create <codeph>variables.tf</codeph> with environment-specific variables
+          (<codeph>environment</codeph>, <codeph>region</codeph>, <codeph>domain</codeph>).
+          Create <codeph>terraform.tfvars</codeph> files per environment and reference them
+          from the CI pipeline. Do not commit files containing secret values.</li>
+        <li>Create the module directory structure:
+          <codeph>infra/modules/{networking,database,compute,cdn,monitoring}/</codeph>.</li>
+        <li>Implement the <codeph>networking</codeph> module first (VPC, subnets, security
+          groups). Apply and verify before moving to stateful resources.</li>
+        <li>Add the GitHub Actions CI workflow for Terraform. On PR: run
+          <codeph>terraform fmt -check</codeph>, <codeph>terraform validate</codeph>, and
+          <codeph>terraform plan</codeph>. Post the plan as a PR comment. On merge to main:
+          run <codeph>terraform apply -auto-approve</codeph>.</li>
+        <li>Add a nightly scheduled workflow that runs <codeph>terraform plan</codeph> and
+          fails (triggering an alert) if the plan is non-empty, indicating drift.</li>
+        <li>Document the emergency console change policy in the repository
+          <codeph>CONTRIBUTING.md</codeph> or in this pattern's implementation steps.</li>
+      </ol>
+    </section>
+
+    <section id="stack-configuration">
+      <title>Stack Configuration</title>
+      <p><b>Backend configuration</b> (<codeph>infra/backend.tf</codeph>):</p>
+      <codeblock xml:space="preserve">terraform {
+  required_version = ">= 1.7"
+  backend "s3" {
+    bucket         = "my-saas-tfstate"
+    key            = "prod/terraform.tfstate"
+    region         = "us-east-1"
+    encrypt        = true
+    dynamodb_table = "my-saas-tflock"
+  }
+  required_providers {
+    aws        = { source = "hashicorp/aws",       version = "~> 5.0" }
+    cloudflare = { source = "cloudflare/cloudflare", version = "~> 4.0" }
+  }
+}</codeblock>
+      <p><b>GitHub Actions Terraform plan job</b>:</p>
+      <codeblock xml:space="preserve">- name: Terraform Plan
+  uses: hashicorp/setup-terraform@v3
+  with: { terraform_version: "1.7.5" }
+- run: terraform -chdir=infra init
+- run: terraform -chdir=infra plan -out=tfplan
+  env:
+    AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+    AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}</codeblock>
+      <p><b>Secrets handling</b>: sensitive variable values (database passwords, API keys)
+        are passed as environment variables from GitHub Secrets, never stored in
+        <codeph>.tfvars</codeph> files in the repository. Reference them in Terraform as
+        <codeph>var.db_password</codeph> and mark the variable
+        <codeph>sensitive = true</codeph>.</p>
+    </section>
+
+    <section id="variants">
+      <title>Variants and Options</title>
+      <dl>
+        <dlentry>
+          <dt>OpenTofu</dt>
+          <dd>A fully open-source drop-in replacement for Terraform that is compatible with
+            existing Terraform configurations. Preferred if HashiCorp licensing changes are a
+            concern.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Pulumi</dt>
+          <dd>Define infrastructure in Python (or TypeScript, Go). Better integration with
+            FastAPI Python knowledge; steeper learning curve for operators familiar only with
+            HCL.</dd>
+        </dlentry>
+        <dlentry>
+          <dt>Platform-native IaC</dt>
+          <dd>AWS CDK, Azure Bicep, and Google Cloud Deployment Manager provide platform-specific
+            alternatives. Use when deep integration with a single provider is preferred over
+            portability.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+    <section id="related-patterns">
+      <title>Related Patterns</title>
+      <ul>
+        <li><xref href="c-p-managed-service-first.dita">Managed Service First</xref> —
+          managed service selections are the resources defined in IaC.</li>
+        <li><xref href="c-p-secrets-per-environment.dita">Secrets Per Environment</xref> —
+          IaC uses per-environment secret references, never hardcoded values.</li>
+        <li><xref href="../cicd/c-p-branch-per-environment.dita">Branch Per Environment</xref>
+          — IaC workspaces or directories align with branch-based environments.</li>
+        <li><xref href="../cicd/c-p-zero-touch-deployment.dita">Zero-Touch Deployment</xref>
+          — Terraform apply is a step in the zero-touch pipeline.</li>
+      </ul>
+    </section>
+
+    <section id="validation-status">
+      <title>Validation Status</title>
+      <dl>
+        <dlentry><dt>Status</dt><dd>Validated</dd></dlentry>
+        <dlentry><dt>Date</dt><dd>2026-05-23</dd></dlentry>
+        <dlentry><dt>Reviewer</dt><dd>Solo Operator Review, Initial Release</dd></dlentry>
+        <dlentry><dt>Notes</dt>
+          <dd>Consistent with GitOps best practices and HashiCorp Terraform documentation.
+            Drift detection job configuration validated against GitHub Actions scheduled
+            workflow behavior.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+  </conbody>
+</concept>

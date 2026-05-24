@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glossentry PUBLIC "-//OASIS//DTD DITA Glossary Entry//EN" "glossentry.dtd">
+<glossentry id="g-rpo-rto">
+  <glossterm>RPO and RTO</glossterm>
+  <glossdef>Recovery Point Objective (RPO) is the maximum acceptable amount of data loss
+    measured in time: the age of the oldest backup from which the system can recover
+    without violating business requirements. Recovery Time Objective (RTO) is the maximum
+    acceptable downtime: the elapsed time between a failure event and the restoration of
+    service. For a solo-developer SaaS, typical targets are RPO 24 hours (daily backups)
+    and RTO 4 hours (manual restore with runbook assistance).</glossdef>
+  <glossBody>
+    <glossUsage>RPO drives the backup schedule in the Automated Backup Sentinel pattern:
+      if RPO is 24 hours, backups must run at least every 24 hours, and the sentinel
+      alert threshold is set to RPO + 1 hour to catch missed runs before the objective
+      is violated. RTO drives the Recovery Sequence in the Pattern Grammar and determines
+      the acceptable time budget for each restore step in the Backup and Restore
+      playbook.</glossUsage>
+    <glossScopeNote>RPO and RTO are commitments, not observations. They should be defined
+      and documented before the first paying customer, not derived from observed recovery
+      times after an incident. If no RPO/RTO has been formally set, use 24 hours / 4 hours
+      as the default for a solo-developer SaaS with daily backups and a documented restore
+      procedure.</glossScopeNote>
+  </glossBody>
+</glossentry>

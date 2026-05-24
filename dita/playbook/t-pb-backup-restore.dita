@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE task PUBLIC "-//OASIS//DTD DITA General Task//EN" "generalTask.dtd">
+<task id="pb-backup-restore" outputclass="procedure">
+  <title>Backup and Restore Playbook</title>
+  <shortdesc>Verify backup integrity and restore PostgreSQL and Neo4j databases from
+    backup, covering both routine restore drills and emergency disaster recovery from
+    any of the three backup copies.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="procedure"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+      <othermeta name="pattern-sequences" content="Disaster Recovery Sequence"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <taskbody>
+
+    <prereq>
+      <p>Before restoring from backup:</p>
+      <ul>
+        <li>AWS CLI configured with access to the backup S3 bucket.</li>
+        <li>PostgreSQL client tools (<codeph>pg_dump</codeph>, <codeph>pg_restore</codeph>,
+          <codeph>psql</codeph>) available.</li>
+        <li>Neo4j admin tools (<codeph>neo4j-admin</codeph>) available.</li>
+        <li>The target database (restore destination) is identified. Never restore
+          directly into the production database without first confirming the backup is
+          valid.</li>
+        <li>For emergency restore: the incident issue is open and severity is assessed.
+          Notify any customers if downtime will exceed the SLA.</li>
+      </ul>
+    </prereq>
+
+    <context>
+      <p>This playbook implements the
+        <xref href="../patterns/reliability/c-p-automated-backup-sentinel.dita">Automated
+          Backup Sentinel</xref> and
+        <xref href="../patterns/reliability/c-p-three-two-one-backup.dita">Three-Two-One
+          Backup</xref> patterns. Use Copy 1 (primary S3 region) for routine restores.
+        Use Copy 2 (secondary region) or Copy 3 (R2) when Copy 1 is unavailable.</p>
+    </context>
+
+    <steps>
+      <stepsection>Step A: Locate the Backup</stepsection>
+      <step>
+        <cmd>Read the sentinel file to confirm the most recent successful backup.</cmd>
+        <info>
+          <codeblock xml:space="preserve">aws s3 cp s3://MY_BACKUP_BUCKET/sentinel/postgres-prod.json - | python3 -c \
+  "import json,sys; d=json.load(sys.stdin); \
+   print('Timestamp:', d['last_backup']); \
+   print('Size:', d['size_bytes'], 'bytes'); \
+   print('SHA-256:', d['sha256'])"</codeblock>
+          Confirm the timestamp is within the defined RPO. If the sentinel file is
+          missing or older than the RPO, the Automated Backup Sentinel workflow
+          has failed—investigate before proceeding with restore.</info>
+      </step>
+      <step>
+        <cmd>List the available backup files in S3.</cmd>
+        <info>
+          <codeblock xml:space="preserve">aws s3 ls s3://MY_BACKUP_BUCKET/postgres/prod/ --recursive \
+  | sort -k1,2 | tail -10</codeblock>
+          Note the filename of the most recent backup. The filename format is:
+          <codeph>postgres-prod-YYYY-MM-DDTHH-MM-SS.dump</codeph>.</info>
+      </step>
+      <step>
+        <cmd>Download the backup file.</cmd>
+        <info>
+          <codeblock xml:space="preserve">aws s3 cp s3://MY_BACKUP_BUCKET/postgres/prod/FILENAME.dump /tmp/FILENAME.dump</codeblock>
+          If Copy 1 is unavailable, substitute the secondary region bucket URL
+          (Copy 2) or the R2 endpoint (Copy 3).</info>
+      </step>
+
+      <stepsection>Step B: Verify the Backup</stepsection>
+      <step>
+        <cmd>Verify the checksum of the downloaded file.</cmd>
+        <info>
+          <codeblock xml:space="preserve">sha256sum /tmp/FILENAME.dump
+# Compare to the sha256 value from the sentinel file</codeblock>
+          If checksums do not match, the file is corrupted. Download from Copy 2
+          or Copy 3.</info>
+      </step>
+      <step>
+        <cmd>Verify the backup structure using <codeph>pg_restore --list</codeph>.</cmd>
+        <info>
+          <codeblock xml:space="preserve">pg_restore --list /tmp/FILENAME.dump | head -50
+# Should show table and data listings without errors</codeblock>
+        </info>
+      </step>
+
+      <stepsection>Step C: Restore to Target Database</stepsection>
+      <step>
+        <cmd>Create or identify the target database. For a drill, use the preview
+          environment database. For disaster recovery, use a new production database
+          instance.</cmd>
+        <info>Never restore directly into the existing production database that
+          is serving live traffic. Create a new database instance or schema first,
+          validate the restore, then switch traffic.</info>
+      </step>
+      <step>
+        <cmd>Create a new PostgreSQL database for the restore target.</cmd>
+        <info>
+          <codeblock xml:space="preserve">psql "$TARGET_DATABASE_URL" -c "CREATE DATABASE restore_target;"</codeblock>
+        </info>
+      </step>
+      <step>
+        <cmd>Run the restore.</cmd>
+        <info>
+          <codeblock xml:space="preserve">pg_restore \
+  --host=TARGET_HOST \
+  --port=5432 \
+  --username=TARGET_USER \
+  --dbname=restore_target \
+  --verbose \
+  --no-owner \
+  /tmp/FILENAME.dump 2>&amp;1 | tee /tmp/restore.log</codeblock>
+          Review <codeph>/tmp/restore.log</codeph> for errors. Non-fatal errors (for
+          example, existing objects) can be ignored if the restore is idempotent.
+          Fatal errors require investigation.</info>
+      </step>
+      <step>
+        <cmd>Verify the restore by checking row counts for key tables.</cmd>
+        <info>
+          <codeblock xml:space="preserve">psql "$TARGET_DATABASE_URL/restore_target" \
+  -c "SELECT schemaname, tablename, n_live_tup FROM pg_stat_user_tables ORDER BY n_live_tup DESC LIMIT 20;"</codeblock>
+          Compare row counts to the expected values from production (available in
+          Datadog metrics or a pre-restore query).</info>
+      </step>
+      <step>
+        <cmd>Run Alembic migrations against the restore target to apply any
+          migrations that occurred after the backup timestamp.</cmd>
+        <info>
+          <codeblock xml:space="preserve">DATABASE_URL=postgresql+asyncpg://TARGET_USER:PASS@TARGET_HOST/restore_target \
+  alembic upgrade head</codeblock>
+        </info>
+      </step>
+
+      <stepsection>Step D: Switch Traffic (disaster recovery only)</stepsection>
+      <step>
+        <cmd>Update the <codeph>DATABASE_URL</codeph> GitHub Environment secret for
+          production to point to the restored database.</cmd>
+      </step>
+      <step>
+        <cmd>Redeploy the production service to pick up the new connection string.</cmd>
+        <info>Trigger the production deploy pipeline or use the emergency manual
+          deploy procedure from the
+          <xref href="t-pb-production-deployment.dita">Production Deployment
+            Playbook</xref>.</info>
+      </step>
+      <step>
+        <cmd>Verify the service is healthy using the health endpoint and Datadog
+          dashboard.</cmd>
+      </step>
+      <step>
+        <cmd>Record the data loss window (difference between the backup timestamp and
+          the outage start time) in the incident record.</cmd>
+      </step>
+
+      <stepsection>Neo4j Restore (if applicable)</stepsection>
+      <step>
+        <cmd>Download and verify the Neo4j backup file from S3 using the same
+          procedure as steps 1–5 above, using the Neo4j backup prefix:
+          <codeph>s3://BACKUP_BUCKET/neo4j/prod/</codeph>.</cmd>
+      </step>
+      <step>
+        <cmd>Stop the Neo4j instance if it is running (required for restore in
+          Neo4j Community Edition).</cmd>
+        <info>
+          <codeblock xml:space="preserve">neo4j stop  # or: docker stop neo4j_container</codeblock>
+        </info>
+      </step>
+      <step>
+        <cmd>Restore the Neo4j database.</cmd>
+        <info>
+          <codeblock xml:space="preserve">neo4j-admin database restore neo4j \
+  --from-path=/tmp/neo4j-backup-TIMESTAMP/ \
+  --overwrite-destination=true</codeblock>
+        </info>
+      </step>
+      <step>
+        <cmd>Start Neo4j and verify connectivity.</cmd>
+      </step>
+    </steps>
+
+    <result>
+      <p>The database is restored from backup, row counts are verified, migrations are
+        applied, and (for disaster recovery) traffic is switched to the restored
+        database. The data loss window is documented in the incident record.</p>
+    </result>
+
+    <postreq>
+      <p>After completing a restore:</p>
+      <ul>
+        <li>For a drill: drop the restore target database and document the drill
+          result (timing, any issues) in the
+          <xref href="../patterns/reliability/c-p-automated-backup-sentinel.dita">
+            Automated Backup Sentinel</xref> pattern's validation status.</li>
+        <li>For disaster recovery: apply the
+          <xref href="../patterns/incident/c-p-post-incident-runbook-update.dita">
+            Post-Incident Runbook Update</xref> pattern. Update these steps with
+          any deviations from the playbook.</li>
+        <li>Schedule the next restore drill: drills must occur at least quarterly.</li>
+      </ul>
+    </postreq>
+
+  </taskbody>
+
+  <related-links>
+    <link href="../patterns/reliability/c-p-automated-backup-sentinel.dita">
+      <linktext>Automated Backup Sentinel</linktext>
+    </link>
+    <link href="../patterns/reliability/c-p-three-two-one-backup.dita">
+      <linktext>Three-Two-One Backup</linktext>
+    </link>
+    <link href="t-pb-incident-response.dita">
+      <linktext>Incident Response Playbook</linktext>
+    </link>
+  </related-links>
+
+</task>

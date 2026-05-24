@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
+<concept id="p-payment-api-idempotency" outputclass="pattern">
+  <title>Payment API Idempotency</title>
+  <shortdesc>Include a unique idempotency key on every payment API request, so that network
+    retries and client-side error recovery cannot produce duplicate charges.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="use-case-type"      content="payment-integration"/>
+      <othermeta name="maturity"           content="proven"/>
+      <othermeta name="validation-status"  content="validated"/>
+      <othermeta name="pattern-layer"      content="integration"/>
+      <othermeta name="information-type"   content="pattern"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <conbody>
+
+    <section id="problem">
+      <title>Problem</title>
+      <p>Payment API calls fail transiently. A network timeout does not mean the charge
+        failed—the payment processor may have received and processed the request before
+        the connection dropped. If the application retries the charge without an
+        idempotency key, the customer is charged twice. Duplicate charges are the most
+        serious financial bug a SaaS operator can produce: they violate customer trust,
+        generate chargebacks, and in some jurisdictions trigger regulatory consequences.</p>
+    </section>
+
+    <section id="context">
+      <title>Context</title>
+      <p>This pattern applies to every API call that creates a financial transaction:
+        charge creation, subscription creation, invoice payment, and refund initiation.
+        It applies to any PCI-compliant payment API (Stripe, Square, Braintree, PayPal).
+        Assumed conditions: the payment API supports idempotency keys (all major payment
+        processors do). The application generates idempotency keys using a deterministic
+        function of the business event, not a random UUID per retry.</p>
+    </section>
+
+    <section id="forces">
+      <title>Forces</title>
+      <ul>
+        <li><b>Duplicate charge risk</b>: Without idempotency keys, any retry mechanism
+          is a potential duplicate-charge bug.</li>
+        <li><b>Key design</b>: Random idempotency keys (UUID per call) provide no
+          protection across application restarts. Deterministic keys (derived from the
+          order ID or user ID + amount + timestamp) survive restarts and allow true
+          at-most-once semantics.</li>
+        <li><b>Idempotency window</b>: Payment processors honor idempotency keys for a
+          finite window (Stripe: 24 hours). Requests with the same key after the window
+          expires may produce a new charge.</li>
+        <li><b>Key storage</b>: Idempotency keys used must be stored in the database
+          alongside the order or transaction record so that the application can reconstruct
+          the key for a retry without generating a new random value.</li>
+      </ul>
+    </section>
+
+    <section id="solution">
+      <title>Solution</title>
+      <p>Generate the idempotency key when the order or subscription record is created
+        in the database—before the payment API call. Store the key in the database record.
+        Use the stored key for the payment API call. If the payment API call fails
+        transiently and must be retried (by the application or by a background task),
+        retrieve the stored key and use it again. The payment processor returns the same
+        result for repeated calls with the same key.</p>
+      <p>For Stripe: pass the idempotency key as the <codeph>Idempotency-Key</codeph>
+        HTTP header. Generate the key as:
+        <codeph>f"order-{order_id}-{order_created_at.timestamp()}"</codeph>. This key is
+        deterministic across application restarts, unique per order, and human-readable
+        in Stripe's dashboard.</p>
+      <p>Log every payment API call with the idempotency key, the request amount, the
+        result status, and the payment processor's charge ID. This log is the audit trail
+        for dispute resolution.</p>
+    </section>
+
+    <section id="architecture-diagram">
+      <title>Architecture Diagram</title>
+      <image href="../../../diagrams/png/d-payment-api-idempotency.png"
+        alt="Payment flow showing idempotency key generated at order creation, stored, and reused on retry"/>
+      <p>The diagram shows the payment flow. At order creation (left), the application
+        generates and stores the idempotency key alongside the order record. The payment
+        API call (center) includes the idempotency key in the request header. A failure
+        path (top) shows the application retrieving the stored key and retrying—the
+        payment processor returns the cached result for the duplicate key. A success
+        path (right) shows the charge ID being stored in the order record and logged.</p>
+    </section>
+
+    <section id="components">
+      <title>Components</title>
+      <table>
+        <tgroup cols="4">
+          <colspec colname="c1" colwidth="22*"/>
+          <colspec colname="c2" colwidth="25*"/>
+          <colspec colname="c3" colwidth="28*"/>
+          <colspec colname="c4" colwidth="25*"/>
+          <thead>
+            <row>
+              <entry>Component</entry>
+              <entry>Role</entry>
+              <entry>Stack-specific notes</entry>
+              <entry>Options</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Idempotency key generator</entry>
+              <entry>Creates deterministic, unique keys</entry>
+              <entry>Python function:
+                <codeph>f"order-{order.id}-{int(order.created_at.timestamp())}"</codeph>.
+                Store in the Order model as <codeph>payment_idempotency_key</codeph>.</entry>
+              <entry>UUID (acceptable for single-attempt calls; risky for retried
+                calls)</entry>
+            </row>
+            <row>
+              <entry>Database idempotency key column</entry>
+              <entry>Persists the key for retry use</entry>
+              <entry>PostgreSQL column: <codeph>payment_idempotency_key VARCHAR(255)
+                UNIQUE NOT NULL</codeph>. Set before the payment API call.</entry>
+              <entry>Redis cache (acceptable if persistence is guaranteed)</entry>
+            </row>
+            <row>
+              <entry>Stripe Python SDK</entry>
+              <entry>Payment API client</entry>
+              <entry>Pass idempotency key via
+                <codeph>stripe.PaymentIntent.create(...,
+                  idempotency_key=order.payment_idempotency_key)</codeph>. SDK
+                automatically passes as <codeph>Idempotency-Key</codeph> header.</entry>
+              <entry>Square SDK; Braintree SDK</entry>
+            </row>
+            <row>
+              <entry>Payment audit log</entry>
+              <entry>Records all payment API interactions</entry>
+              <entry>Structured log event with: idempotency_key, amount, currency,
+                result_status, stripe_charge_id. Used for dispute resolution.</entry>
+              <entry>Dedicated PostgreSQL payments_log table</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </table>
+    </section>
+
+    <section id="implementation-steps">
+      <title>Implementation Steps</title>
+      <ol>
+        <li>Add <codeph>payment_idempotency_key</codeph> column to the Order (or
+          Subscription) SQLAlchemy model. Create an Alembic migration to add the column.
+          Set a UNIQUE constraint.</li>
+        <li>In the order creation service function, generate the idempotency key
+          immediately after saving the order record to the database. Use the order ID
+          and creation timestamp. Store the key in the order record within the same
+          database transaction.</li>
+        <li>In the payment service function, retrieve the idempotency key from the order
+          record. Pass it to the Stripe SDK <codeph>create()</codeph> call.</li>
+        <li>Wrap the Stripe API call in a try/except that distinguishes between:
+          transient errors (network timeout, 429 rate limit) → log and retry with the
+          same idempotency key; terminal errors (card declined, invalid amount) → log
+          and surface to the user; idempotency conflicts (the key was used with different
+          parameters) → log as a critical error and alert.</li>
+        <li>Log every payment attempt using structlog with the fields: event, order_id,
+          idempotency_key, amount, currency, stripe_response_status, stripe_charge_id
+          (if available).</li>
+        <li>Add a CI test that creates an order, simulates a transient payment failure
+          (mock the Stripe SDK to fail once then succeed), and verifies that the
+          customer is charged exactly once.</li>
+      </ol>
+    </section>
+
+    <section id="stack-configuration">
+      <title>Stack Configuration</title>
+      <p><b>Payment service implementation</b>:</p>
+      <codeblock xml:space="preserve">import stripe
+import structlog
+from app.models import Order
+
+log = structlog.get_logger()
+
+async def charge_order(order: Order) -> str:
+    """Returns Stripe charge ID. Uses stored idempotency key."""
+    try:
+        intent = stripe.PaymentIntent.create(
+            amount=order.amount_cents,
+            currency=order.currency,
+            customer=order.stripe_customer_id,
+            payment_method=order.payment_method_id,
+            confirm=True,
+            idempotency_key=order.payment_idempotency_key,  # deterministic key
+        )
+        log.info("payment_charged",
+                 order_id=order.id,
+                 idempotency_key=order.payment_idempotency_key,
+                 charge_id=intent.id,
+                 amount_cents=order.amount_cents)
+        return intent.id
+    except stripe.error.IdempotencyError as exc:
+        log.critical("payment_idempotency_conflict",
+                     order_id=order.id, error=str(exc))
+        raise  # Alert—this indicates a logic bug</codeblock>
+    </section>
+
+    <section id="variants">
+      <title>Variants and Options</title>
+      <dl>
+        <dlentry>
+          <dt>Webhook-driven idempotency</dt>
+          <dd>Instead of relying on idempotency keys for retry safety, use Stripe's
+            webhook-driven payment confirmation flow: the application initiates the
+            payment intent but does not confirm it immediately; Stripe sends a webhook
+            when the payment succeeds. The webhook handler is idempotent (checks if
+            the order is already marked paid). This is the recommended flow for
+            asynchronous payment models.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+    <section id="related-patterns">
+      <title>Related Patterns</title>
+      <ul>
+        <li><xref href="c-p-webhook-signature-verification.dita">Webhook Signature
+          Verification</xref> — webhook callbacks from the payment processor must be
+          verified before processing.</li>
+        <li><xref href="c-p-credential-isolation.dita">Credential Isolation</xref> —
+          Stripe API keys must be isolated per environment (sandbox vs. live).</li>
+        <li><xref href="../cicd/c-p-idempotent-migration.dita">Idempotent Migration</xref>
+          — the same idempotency principle applied to database operations.</li>
+      </ul>
+    </section>
+
+    <section id="validation-status">
+      <title>Validation Status</title>
+      <dl>
+        <dlentry><dt>Status</dt><dd>Validated</dd></dlentry>
+        <dlentry><dt>Date</dt><dd>2026-05-23</dd></dlentry>
+        <dlentry><dt>Reviewer</dt><dd>Solo Operator Review, Initial Release</dd></dlentry>
+        <dlentry><dt>Notes</dt>
+          <dd>Idempotency key pattern consistent with Stripe API documentation and
+            Postman payments best practices. Deterministic key generation approach
+            validated. CI test for duplicate-charge prevention recommended.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+  </conbody>
+</concept>

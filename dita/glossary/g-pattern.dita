@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glossentry PUBLIC "-//OASIS//DTD DITA Glossary Entry//EN" "glossentry.dtd">
+<glossentry id="g-pattern">
+  <glossterm>Pattern</glossterm>
+  <glossdef>A named, reusable solution to a recurring operational problem within a known
+    context. Following Christopher Alexander's formulation, a pattern describes: the
+    context in which the problem occurs, the forces that make the problem difficult to
+    resolve, and a solution that resolves those forces in a way that can be applied
+    repeatedly. Patterns are not code templates or checklists; they are documented
+    decisions that capture the reasoning behind a solution so that future decisions
+    can be made consistently.</glossdef>
+  <glossBody>
+    <glossUsage>All 20 topics in the pattern library section of this runbook are patterns
+      in this sense. Each pattern topic uses the standard structure: Problem, Context,
+      Forces, Solution, Components, Implementation Steps, Stack Configuration, Variants,
+      Related Patterns, and Validation Status. Patterns are also the vocabulary of the
+      Pattern Grammar, which defines how patterns combine into solution sequences.</glossUsage>
+    <glossScopeNote>A pattern is not a runbook entry, a playbook step, or a checklist item,
+      though it may inform all three. The distinction matters: a pattern explains why a
+      particular approach is correct in a given context; a playbook step instructs the
+      operator what to do. The same underlying pattern can generate different playbook
+      steps depending on the specific stack components in use.</glossScopeNote>
+  </glossBody>
+</glossentry>

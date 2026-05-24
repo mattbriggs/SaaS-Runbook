@@ -1,0 +1,22 @@
+flowchart TD
+    Cron([GitHub Actions\nscheduled: daily 02:00 UTC]) --> Dump[pg_dump -Fc\npostgres-YYYY-MM-DD.dump]
+    Dump --> Verify[pg_restore --list\nverify dump integrity\nexit code check]
+    Verify -->|integrity OK| Upload[aws s3 cp\ns3://bucket/backups/]
+    Verify -->|integrity FAIL| FailAlert[POST to Slack\n#ops-alerts\nBackup integrity failed]
+
+    Upload --> Sentinel[Write sentinel JSON\nlast_backup timestamp\nfile_size_bytes\nchecksum\nto s3://bucket/sentinel/]
+
+    subgraph Monitor["External Monitoring Check"]
+        Check([Datadog / cron check\nhourly]) --> ReadSentinel[Read sentinel JSON\nfrom S3]
+        ReadSentinel --> Age{last_backup age\n> RPO + 1 hour?}
+        Age -->|No — fresh| OK[No action]
+        Age -->|Yes — stale| MonitorAlert[Alert to\n#ops-alerts\nBackup sentinel stale]
+    end
+
+    Sentinel -.->|sentinel written| Monitor
+
+    FailAlert --> End([Workflow exits non-zero\nGHA marks run failed])
+
+    style FailAlert fill:#6d3a2a,color:#fff
+    style MonitorAlert fill:#6d3a2a,color:#fff
+    style OK fill:#2d6a4f,color:#fff

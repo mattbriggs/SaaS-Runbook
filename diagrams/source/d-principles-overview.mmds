@@ -1,0 +1,32 @@
+flowchart TD
+    subgraph P1["1. Automate or Document"]
+        A1[Every operational step\nis either automated\nOR documented as a procedure.\nNo undocumented manual steps.]
+    end
+
+    subgraph P2["2. Managed Over Self-Hosted"]
+        A2[Default to managed services.\nSelf-host only when:\ncost, features, or compliance\nrequire it.]
+    end
+
+    subgraph P3["3. Version-Control Everything"]
+        A3[All infrastructure, configuration,\nand runbook content lives\nin git. No click-ops.\nNo undocumented drift.]
+    end
+
+    subgraph P4["4. Fail Fast, Recover Fast"]
+        A4[Detect failures quickly\nvia external monitoring.\nRecover automatically where possible.\nDocument manual recovery paths.]
+    end
+
+    subgraph P5["5. Security by Isolation"]
+        A5[Each environment gets\nits own credentials.\nNo live keys in dev/preview.\nMinimum privilege at all boundaries.]
+    end
+
+    P1 --> ZeroTouch[Zero-Touch Deployment\nIdempotent Migration\nAutomated Backup]
+    P2 --> ManagedSvc[Managed Service First\nContainer-First\nExternal Monitoring Anchor]
+    P3 --> IaC[Infrastructure as Code\nSecrets Per Environment\nBranch Per Environment]
+    P4 --> Health[Health-Check Recovery\nExternal Monitoring\nAI-Assisted Triage]
+    P5 --> Creds[Credential Isolation\nWebhook Verification\nPayment Idempotency]
+
+    style P1 fill:#1a2a4a,color:#fff
+    style P2 fill:#1a3a2a,color:#fff
+    style P3 fill:#3a2a1a,color:#fff
+    style P4 fill:#2a1a3a,color:#fff
+    style P5 fill:#3a1a1a,color:#fff

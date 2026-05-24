@@ -1,0 +1,27 @@
+sequenceDiagram
+    participant Client
+    participant Middleware as RequestIDMiddleware
+    participant FastAPI as FastAPI Route Handler
+    participant DB as Database Layer
+    participant Log as structlog JSON output
+
+    Client->>Middleware: HTTP request
+    Middleware->>Middleware: generate request_id = uuid4()
+    Middleware->>Middleware: structlog.contextvars.bind_contextvars(request_id, method, path)
+    Middleware->>FastAPI: forward request
+
+    FastAPI->>FastAPI: authenticate user
+    FastAPI->>FastAPI: structlog.contextvars.bind_contextvars(user_id)
+    FastAPI->>Log: log.info("request.received")
+    Note right of Log: {"request_id":"abc123","user_id":"u456","event":"request.received"}
+
+    FastAPI->>DB: query
+    DB-->>FastAPI: result
+    FastAPI->>Log: log.info("db.query.complete", duration_ms=12)
+    Note right of Log: {"request_id":"abc123","user_id":"u456","event":"db.query.complete","duration_ms":12}
+
+    FastAPI-->>Middleware: response
+    Middleware->>Middleware: response.headers["X-Request-ID"] = request_id
+    Middleware-->>Client: HTTP response + X-Request-ID header
+
+    Note over Log: All log lines for one request\nshare the same request_id\nDatadog facet: @request_id

@@ -1,0 +1,26 @@
+flowchart LR
+    Identified([Identified\nGitHub issue\npattern-candidate label\nno DITA file yet])
+
+    Draft[Draft\nDITA file created\ndraft-p-name.dita\nnot in map\nmay have placeholders]
+
+    Emerging[Emerging\nFully documented\nIn main map\nApplied at least once\nmaturity: emerging]
+
+    Proven[Proven\nValidated in prod\nStable — changes\nrequire review\nmaturity: proven]
+
+    Retired([Retired\nContext obsolete\nRemoved from map\nFile retained\nmaturity: retired])
+
+    Identified -->|"Problem stated\n2+ instances observed\nhypothesis formed"| Draft
+    Draft -->|"All sections complete\nApplied once\nDiagram exists\nCross-links added"| Emerging
+    Emerging -->|"Applied 3+ times or\n6+ months active\nPost-incident validation\nNo contradictions"| Proven
+    Proven -->|"Post-incident review\nshows solution\ndoes not apply\nto new failure mode"| Draft
+
+    Identified -->|"Context no\nlonger applies"| Retired
+    Draft -->|"Context no\nlonger applies"| Retired
+    Emerging -->|"Context no\nlonger applies"| Retired
+    Proven -->|"Technology replaced\nor platform\nautomates problem"| Retired
+
+    style Identified fill:#1e3a5f,color:#fff
+    style Draft fill:#3a3a00,color:#fff
+    style Emerging fill:#2a3a00,color:#fff
+    style Proven fill:#2d6a4f,color:#fff
+    style Retired fill:#3a3a3a,color:#aaa

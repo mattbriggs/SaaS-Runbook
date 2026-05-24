@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glossentry PUBLIC "-//OASIS//DTD DITA Glossary Entry//EN" "glossentry.dtd">
+<glossentry id="g-runbook">
+  <glossterm>Runbook</glossterm>
+  <glossdef>A documented set of operational procedures, patterns, and reference information
+    that enables an operator to set up, maintain, and recover a system without relying
+    on undocumented tribal knowledge. A runbook is not a tutorial or a getting-started
+    guide; it is written for an operator who already understands the system's purpose
+    and needs authoritative, actionable guidance for specific operational scenarios.</glossdef>
+  <glossBody>
+    <glossUsage>This document is a runbook. It contains four classes of content: patterns
+      (reusable solutions to recurring problems), playbooks (end-to-end procedural guides
+      for specific operational scenarios), troubleshooting topics (structured diagnosis
+      and resolution for known failure modes), and lifecycle topics (governance guidance
+      for maintaining the runbook itself). The Pattern Grammar and Glossary are supporting
+      reference material.</glossUsage>
+    <glossScopeNote>A runbook is only useful if it reflects the current operational reality.
+      A runbook that describes how the system used to work, or that omits the actual
+      commands needed to operate it, is worse than no runbook: it creates false confidence.
+      The Solution Lifecycle governance activities (quarterly audit, post-incident update)
+      exist to keep this runbook accurate.</glossScopeNote>
+  </glossBody>
+</glossentry>

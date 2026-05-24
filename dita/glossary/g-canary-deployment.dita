@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE glossentry PUBLIC "-//OASIS//DTD DITA Glossary Entry//EN" "glossentry.dtd">
+<glossentry id="g-canary-deployment">
+  <glossterm>Canary Deployment</glossterm>
+  <glossdef>A release strategy in which a new application version is deployed to a small
+    subset of production capacity while the prior version continues serving the majority of
+    traffic. Traffic is shifted gradually (for example, 5% → 25% → 100%) with automated
+    rollback if error rate or latency thresholds are exceeded during any phase.</glossdef>
+  <glossBody>
+    <glossUsage>Referenced in the Zero-Touch Deployment pattern as a variant available on
+      platforms that support weighted traffic routing (Fly.io with multiple machine groups,
+      AWS App Runner with traffic splitting). Not the default for a solo-developer SaaS due
+      to added pipeline complexity; prefer blue/green or rolling deploy unless traffic
+      volume justifies the additional observability investment.</glossUsage>
+    <glossScopeNote>Canary deployments require per-deployment error-rate monitoring to be
+      actionable. The External Monitoring Anchor pattern must be in place before implementing
+      canary releases.</glossScopeNote>
+  </glossBody>
+</glossentry>

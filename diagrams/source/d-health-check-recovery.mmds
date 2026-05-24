@@ -1,0 +1,21 @@
+flowchart LR
+    subgraph App["FastAPI Application"]
+        Live[GET /health/live\nReturns 200 immediately\nno dependencies checked]
+        Ready[GET /health/ready\nChecks: PostgreSQL reachable\nChecks: Neo4j reachable\nChecks: _ready flag = True\nReturns 200 or 503]
+    end
+
+    subgraph Platform["Container Platform"]
+        Liveness[Liveness probe\nGET /health/live\nevery 30s\nfailure threshold: 3]
+        Readiness[Readiness probe\nGET /health/ready\nevery 10s during startup\nevery 30s steady state]
+    end
+
+    Liveness -->|3 consecutive failures| Restart[Platform restarts\ncontainer]
+    Readiness -->|503 or timeout| NoTraffic[Platform removes\ncontainer from\nload balancer\nno traffic routed]
+    Readiness -->|200 OK| Traffic[Container receives\nproduction traffic]
+
+    Restart --> App
+    App --> Platform
+
+    style Restart fill:#7a4a00,color:#fff
+    style NoTraffic fill:#6d3a2a,color:#fff
+    style Traffic fill:#2d6a4f,color:#fff

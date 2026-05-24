@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE task PUBLIC "-//OASIS//DTD DITA General Task//EN" "generalTask.dtd">
+<task id="pb-initial-stack-setup" outputclass="procedure">
+  <title>Initial Stack Setup Playbook</title>
+  <shortdesc>Set up the complete production-ready solo SaaS stack from a fresh cloud
+    account and empty repository, applying the New SaaS Setup pattern sequence in
+    order.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="procedure"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+      <othermeta name="pattern-sequences" content="New SaaS Setup"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <taskbody>
+
+    <prereq>
+      <p>Before starting:</p>
+      <ul>
+        <li>AWS account active with IAM admin access.</li>
+        <li>Cloudflare account with a registered domain.</li>
+        <li>GitHub account with a new private repository created.</li>
+        <li>Docker Desktop installed on the development machine.</li>
+        <li>Terraform 1.7+ installed (<codeph>terraform -v</codeph>).</li>
+        <li>Python 3.12 and <codeph>uv</codeph> or <codeph>pip</codeph> available.</li>
+        <li>Node.js 20+ installed (for Astro).</li>
+        <li>AWS CLI configured: <codeph>aws sts get-caller-identity</codeph> succeeds.</li>
+      </ul>
+    </prereq>
+
+    <context>
+      <p>This playbook applies the New SaaS Setup pattern sequence. Each phase corresponds
+        to one or more patterns. Complete each phase in order; later phases depend on
+        earlier phases being fully functional. Estimated total time: 3–5 working days
+        for an experienced operator.</p>
+    </context>
+
+    <steps>
+      <stepsection>Phase 1: Service Selection (Managed Service First)</stepsection>
+      <step>
+        <cmd>Evaluate each infrastructure component using the Managed Service First
+          checklist: interface compatibility, cost at expected load, compliance,
+          vendor stability.</cmd>
+        <info>Recommended selections for the baseline stack:
+          <ul>
+            <li>PostgreSQL: AWS RDS (t3.micro, ~$15/mo) or Neon (serverless, free tier)</li>
+            <li>Neo4j: Neo4j Aura Free tier (1 GB) or AuraDB Professional</li>
+            <li>DNS/TLS: Cloudflare (free)</li>
+            <li>Astro hosting: Cloudflare Pages (free)</li>
+            <li>Container hosting: Fly.io (Machines, pay-per-use) or AWS App Runner</li>
+            <li>Monitoring: Datadog (14-day trial, then ~$15/host/month)</li>
+            <li>Error tracking: Sentry (free tier for 5,000 errors/month)</li>
+          </ul>
+        </info>
+      </step>
+
+      <stepsection>Phase 2: Repository and Container Setup (Container-First Development)</stepsection>
+      <step>
+        <cmd>Initialize the FastAPI project structure in the repository root.</cmd>
+        <info>
+          <codeblock xml:space="preserve">uv init --name myapp
+uv add fastapi uvicorn sqlalchemy asyncpg alembic structlog sentry-sdk prometheus-fastapi-instrumentator pydantic-settings</codeblock>
+        </info>
+      </step>
+      <step>
+        <cmd>Write the Dockerfile using the multi-stage pattern from
+          <xref href="../patterns/infrastructure/c-p-container-first.dita">Container-First
+            Development</xref>.</cmd>
+      </step>
+      <step>
+        <cmd>Write <codeph>docker-compose.yml</codeph> with api, db (postgres:16-alpine),
+          and graph (neo4j:5-community) services. Add health checks to all
+          services.</cmd>
+      </step>
+      <step>
+        <cmd>Verify the stack starts: <codeph>docker compose up --build</codeph>.
+          Confirm all containers are healthy.</cmd>
+      </step>
+
+      <stepsection>Phase 3: Infrastructure as Code</stepsection>
+      <step>
+        <cmd>Create the <codeph>infra/</codeph> directory. Initialize Terraform.
+          Create the remote state S3 bucket and DynamoDB lock table.</cmd>
+        <info>
+          <codeblock xml:space="preserve">aws s3 mb s3://MY-SAAS-TFSTATE --region us-east-1
+aws s3api put-bucket-versioning --bucket MY-SAAS-TFSTATE \
+  --versioning-configuration Status=Enabled
+aws dynamodb create-table --table-name MY-SAAS-TFLOCK \
+  --attribute-definitions AttributeName=LockID,AttributeType=S \
+  --key-schema AttributeName=LockID,KeyType=HASH \
+  --billing-mode PAY_PER_REQUEST --region us-east-1</codeblock>
+        </info>
+      </step>
+      <step>
+        <cmd>Create the Terraform modules for networking, database, compute, CDN,
+          and monitoring. Apply networking first.</cmd>
+        <info><codeph>terraform -chdir=infra init &amp;&amp; terraform -chdir=infra apply -target=module.networking</codeph></info>
+      </step>
+      <step>
+        <cmd>Apply database module to provision the managed PostgreSQL and Neo4j
+          instances. Record the connection endpoints.</cmd>
+      </step>
+
+      <stepsection>Phase 4: Secrets and Environments</stepsection>
+      <step>
+        <cmd>Create the three GitHub Environments (dev, preview, production) in the
+          repository settings. Configure branch protection rules and the production
+          required reviewer.</cmd>
+      </step>
+      <step>
+        <cmd>Add all environment-specific secrets to each GitHub Environment.
+          Minimum secrets: DATABASE_URL, NEO4J_URI, SECRET_KEY, DATADOG_API_KEY,
+          SLACK_ALERT_WEBHOOK.</cmd>
+      </step>
+
+      <stepsection>Phase 5: CI/CD Pipeline</stepsection>
+      <step>
+        <cmd>Create the <codeph>dev</codeph> and <codeph>preview</codeph> branches.
+          Configure branch protection rules.</cmd>
+      </step>
+      <step>
+        <cmd>Initialize Alembic: <codeph>alembic init alembic</codeph>. Configure
+          <codeph>env.py</codeph> to use the DATABASE_URL environment variable.
+          Create the first migration for the initial schema.</cmd>
+      </step>
+      <step>
+        <cmd>Implement the FastAPI health endpoints from the
+          <xref href="../patterns/reliability/c-p-health-check-recovery.dita">Health-Check-Driven
+            Recovery</xref> pattern.</cmd>
+      </step>
+      <step>
+        <cmd>Write the three GitHub Actions deploy workflows (deploy-dev.yml,
+          deploy-preview.yml, deploy-production.yml) and the rollback workflow.</cmd>
+      </step>
+      <step>
+        <cmd>Test the full pipeline: push a small change to the dev branch and verify
+          it deploys to the dev environment. Promote to preview, then to production.
+        </cmd>
+      </step>
+
+      <stepsection>Phase 6: Reliability</stepsection>
+      <step>
+        <cmd>Create the three S3 backup buckets (primary, secondary, R2). Configure
+          CRR and lifecycle policies per the
+          <xref href="../patterns/reliability/c-p-three-two-one-backup.dita">Three-Two-One
+            Backup</xref> pattern.</cmd>
+      </step>
+      <step>
+        <cmd>Implement the backup workflow per the
+          <xref href="../patterns/reliability/c-p-automated-backup-sentinel.dita">Automated
+            Backup Sentinel</xref> pattern. Run it manually once to verify.</cmd>
+      </step>
+
+      <stepsection>Phase 7: Observability</stepsection>
+      <step>
+        <cmd>Configure the Datadog Agent, Sentry SDK (in the FastAPI app), and
+          Datadog Synthetics uptime monitor per the
+          <xref href="../patterns/observability/c-p-external-monitoring-anchor.dita">External
+            Monitoring Anchor</xref> pattern.</cmd>
+      </step>
+      <step>
+        <cmd>Configure all alert sources to route to <codeph>#ops-alerts</codeph>
+          per the
+          <xref href="../patterns/observability/c-p-single-channel-alert.dita">Single-Channel
+            Alert Aggregation</xref> pattern.</cmd>
+      </step>
+      <step>
+        <cmd>Implement structlog with request ID middleware per the
+          <xref href="../patterns/observability/c-p-structured-log-correlation.dita">Structured
+            Log Correlation</xref> pattern.</cmd>
+      </step>
+
+      <stepsection>Phase 8: Incident Response Setup</stepsection>
+      <step>
+        <cmd>Create the triage prompt template at
+          <codeph>runbook/triage-prompt-template.md</codeph>.</cmd>
+      </step>
+      <step>
+        <cmd>Create the GitHub incident issue template at
+          <codeph>.github/ISSUE_TEMPLATE/incident.md</codeph>.</cmd>
+      </step>
+      <step>
+        <cmd>Perform a practice incident drill: stop the API container, follow the
+          incident response playbook, confirm restoration, and run the post-incident
+          update pattern.</cmd>
+      </step>
+    </steps>
+
+    <result>
+      <p>The complete production-ready stack is operational. All 15 patterns from the
+        New SaaS Setup sequence are in place. The system is ready for its first real
+        production deployment.</p>
+    </result>
+
+    <postreq>
+      <p>After completing the initial setup:</p>
+      <ul>
+        <li>Run a backup restore drill within the first week to verify the backup
+          and restore path works end-to-end.</li>
+        <li>Create the credential inventory document at
+          <codeph>runbook/credential-inventory.md</codeph>.</li>
+        <li>Schedule the quarterly runbook audit and restore drill as recurring
+          calendar events.</li>
+        <li>Add the Integration Onboarding patterns as payment or OAuth integrations
+          are added to the product.</li>
+      </ul>
+    </postreq>
+
+  </taskbody>
+
+  <related-links>
+    <link href="../grammar/c-grammar-sequences.dita">
+      <linktext>Pattern Sequences</linktext>
+    </link>
+    <link href="t-pb-production-deployment.dita">
+      <linktext>Production Deployment Playbook</linktext>
+    </link>
+    <link href="t-pb-backup-restore.dita">
+      <linktext>Backup and Restore Playbook</linktext>
+    </link>
+  </related-links>
+
+</task>

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
+<concept id="playbook-overview" outputclass="overview">
+  <title>Solution Playbook</title>
+  <shortdesc>Five end-to-end procedural playbooks that apply pattern sequences to common
+    operational scenarios for the solo SaaS operator.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="concept"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <conbody>
+
+    <section id="purpose">
+      <title>Purpose</title>
+      <p>The Solution Playbook translates pattern sequences into concrete, step-by-step
+        procedures. Where the pattern library describes <em>what</em> to do and
+        <em>why</em>, the playbook describes <em>exactly how</em> to do it for the
+        specific baseline stack (FastAPI, Astro, PostgreSQL, Neo4j, GitHub Actions).</p>
+      <p>Each playbook task is a DITA general task topic. Steps are numbered, sequential,
+        and actionable. Each step references the underlying pattern when the rationale
+        is not self-evident. The playbooks are designed to be executable under pressure,
+        including during incidents.</p>
+    </section>
+
+    <section id="playbook-list">
+      <title>Available Playbooks</title>
+      <dl>
+        <dlentry>
+          <dt><xref href="t-pb-initial-stack-setup.dita">Initial Stack Setup</xref></dt>
+          <dd>Sets up the complete production-ready stack from a fresh cloud account.
+            Applies the New SaaS Setup pattern sequence. Estimated time: 3–5 days.</dd>
+        </dlentry>
+        <dlentry>
+          <dt><xref href="t-pb-production-deployment.dita">Production Deployment</xref></dt>
+          <dd>Deploys a code change to production via the automated pipeline.
+            Covers routine promotion, manual override, and rollback. Estimated time:
+            15–30 minutes for the automated path; 30–60 minutes for manual
+            intervention.</dd>
+        </dlentry>
+        <dlentry>
+          <dt><xref href="t-pb-incident-response.dita">Incident Response</xref></dt>
+          <dd>Responds to a production incident from initial alert to resolution.
+            Applies the Incident Response pattern sequence. Includes the AI triage
+            prompt template. Time varies by incident severity.</dd>
+        </dlentry>
+        <dlentry>
+          <dt><xref href="t-pb-backup-restore.dita">Backup and Restore</xref></dt>
+          <dd>Performs a database backup verification and a full restore from backup.
+            Covers both routine restore drills and emergency disaster recovery.
+            Estimated time: 30–90 minutes for routine restore; 2–4 hours for
+            disaster recovery.</dd>
+        </dlentry>
+        <dlentry>
+          <dt><xref href="t-pb-integration-onboarding.dita">Integration
+            Onboarding</xref></dt>
+          <dd>Onboards a new third-party API integration (payment processor or similar
+            service). Applies the Integration Onboarding pattern sequence. Estimated
+            time: 4–8 hours for a new payment integration.</dd>
+        </dlentry>
+      </dl>
+    </section>
+
+    <section id="when-to-use-vs-patterns">
+      <title>When to Use Playbooks vs. Patterns</title>
+      <p>Use a playbook when you are performing a known operation and need step-by-step
+        guidance. Use patterns when you are designing a new capability or diagnosing
+        why an operation is failing (understanding the forces and solution at a
+        structural level).</p>
+      <p>Playbooks cite their underlying patterns. If a playbook step is unclear,
+        consult the cited pattern for the reasoning behind the step. Do not skip steps
+        because they seem unnecessary—every step is present because a pattern identifies
+        a force that the step addresses.</p>
+    </section>
+
+  </conbody>
+
+</concept>

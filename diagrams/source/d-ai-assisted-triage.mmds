@@ -1,0 +1,22 @@
+flowchart TD
+    Alert([Alert fires\n#ops-alerts]) --> Gather[Operator gathers\nincident context:\n- error messages\n- Datadog metric snapshot\n- time of first failure\n- affected endpoints]
+
+    Gather --> Sanitize{Sanitize context:\nremove PII\nremove credentials\nremove customer data}
+
+    Sanitize --> Prompt[Fill triage prompt template:\n1. Observed symptoms\n2. System component\n3. Recent changes\n4. Hypotheses so far]
+
+    Prompt --> AI[Submit to AI assistant\nClaude / GPT-4]
+
+    AI --> Hypotheses[AI returns ranked\nhypotheses with\nverification steps]
+
+    Hypotheses --> Test{Test top hypothesis\nagainst live system}
+    Test -->|confirms hypothesis| Mitigate[Apply mitigation\nfrom hypothesis]
+    Test -->|refutes hypothesis| Refine[Add refutation to\nnext prompt iteration\ntest next hypothesis]
+    Refine --> AI
+
+    Mitigate --> Verify[Verify resolution:\nhealth check returns 200\nerror rate drops\ncustomer-facing test]
+    Verify --> Done([Incident resolved\nDocument in\nGitHub incident issue])
+
+    style Alert fill:#6d3a2a,color:#fff
+    style Sanitize fill:#3a3a00,color:#fff
+    style Done fill:#2d6a4f,color:#fff

@@ -1,0 +1,25 @@
+flowchart TD
+    subgraph Prod["Production Environment"]
+        App[FastAPI\napplication\ncontainer]
+        DDAgent[Datadog Agent\nsidecar container\ncollects metrics + logs]
+        App -->|/metrics\nPrometheus endpoint| DDAgent
+        App -->|stdout JSON logs| DDAgent
+        App -->|Sentry SDK\nexceptions + traces| SentryCloud
+    end
+
+    subgraph DatadogCloud["Datadog (External)"]
+        DDAgent -->|metrics + logs\nDD_API_KEY| DDDash[Datadog\nDashboard +\nAlerts]
+        Synth[Datadog Synthetics\nExternal uptime check\nRuns outside prod\nevery 5 minutes] -->|HTTP probe\n→ yourdomain.com/health/ready| App
+        Synth -->|failure alert| OpsAlerts
+        DDDash -->|threshold alert| OpsAlerts
+    end
+
+    SentryCloud[Sentry.io\nError tracking] -->|new event alert| OpsAlerts["#ops-alerts"]
+
+    Note["Key property:\nSynthetics continues\nif Datadog Agent goes down\nAgent outage ≠ blind spot\nfor user-facing uptime"]
+
+    Synth -.-> Note
+
+    style DDAgent fill:#6d3a00,color:#fff
+    style Synth fill:#1e3a5f,color:#fff
+    style Note fill:#2a2a4a,color:#ddd

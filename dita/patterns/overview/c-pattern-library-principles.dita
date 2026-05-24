@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE concept PUBLIC "-//OASIS//DTD DITA Concept//EN" "concept.dtd">
+<concept id="pattern-library-principles" outputclass="principle">
+  <title>Governing Principles</title>
+  <shortdesc>Five principles constrain every pattern in this library. Violating a principle
+    invalidates the solution a pattern provides.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="principle"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates>
+      <created date="2026-05-23"/>
+    </critdates>
+  </prolog>
+
+  <conbody>
+
+    <section id="principle-automate-or-document">
+      <title>Principle 1: Automate or Document</title>
+      <p>Every repeatable operation must be either fully automated or explicitly documented in a
+        runbook. There is no middle ground. A process that "everyone knows" is a process that
+        fails at 2 a.m. on a holiday. For a solo operator, undocumented tacit knowledge is a
+        single point of failure.</p>
+      <p>The preference ordering is: automate first. If automation is not feasible (for example,
+        a business-level decision that requires human judgment), document the procedure as a DITA
+        task topic and link it from the relevant pattern. Documentation is the fallback, not the
+        default.</p>
+      <p>This principle directly motivates the
+        <xref href="../cicd/c-p-zero-touch-deployment.dita">Zero-Touch Deployment</xref>,
+        <xref href="../reliability/c-p-automated-backup-sentinel.dita">Automated Backup Sentinel</xref>,
+        and <xref href="../incident/c-p-post-incident-runbook-update.dita">Post-Incident Runbook
+          Update</xref> patterns.</p>
+    </section>
+
+    <section id="principle-managed-over-self-hosted">
+      <title>Principle 2: Managed Over Self-Hosted</title>
+      <p>Prefer a managed cloud service to a self-hosted equivalent when the managed service
+        provides acceptable reliability, cost, and compliance characteristics. A solo operator
+        cannot afford the operational burden of maintaining their own monitoring stack, database
+        cluster, or TLS certificate infrastructure. Managed services externalize that burden in
+        exchange for a predictable recurring cost.</p>
+      <p>This principle is not absolute. When a managed service introduces unacceptable vendor
+        lock-in, data residency constraints, or cost at scale, self-hosting may be the correct
+        choice. The decision must be explicit and recorded in the IaC configuration.</p>
+      <p>This principle directly motivates the
+        <xref href="../infrastructure/c-p-managed-service-first.dita">Managed Service First</xref>
+        and <xref href="../observability/c-p-external-monitoring-anchor.dita">External Monitoring
+          Anchor</xref> patterns.</p>
+    </section>
+
+    <section id="principle-version-control-everything">
+      <title>Principle 3: Version-Control Everything</title>
+      <p>Infrastructure definitions, pipeline configurations, environment variables (references,
+        not values), runbook topics, pattern sources, and Mermaid diagram sources all live in
+        Git. The git log is the authoritative record of what the system is and how it got there.</p>
+      <p>Configuration that lives only in a cloud console is configuration that will be lost in a
+        disaster recovery scenario, or silently overwritten by a well-meaning operator. IaC is
+        not optional; it is the implementation of this principle for infrastructure.</p>
+      <p>This principle directly motivates the
+        <xref href="../infrastructure/c-p-infrastructure-as-code.dita">Infrastructure as Code</xref>
+        and <xref href="../cicd/c-p-branch-per-environment.dita">Branch Per Environment</xref>
+        patterns.</p>
+    </section>
+
+    <section id="principle-fail-fast-recover-fast">
+      <title>Principle 4: Fail Fast, Recover Fast</title>
+      <p>Systems should detect failures immediately and recover automatically where possible. The
+        mean time to recovery (MTTR) is more operationally significant than the mean time between
+        failures (MTBF) for a solo operator. A crash that restarts in 30 seconds is preferable to
+        a degraded system that silently accumulates errors for hours.</p>
+      <p>This principle implies two things: first, make failure visible immediately (alerting,
+        health checks, structured logs); second, make recovery automatic where safe (liveness
+        probes, restart policies, rollback on failed deploy). Human intervention should be required
+        only when the automated recovery path is exhausted.</p>
+      <p>This principle directly motivates the
+        <xref href="../reliability/c-p-health-check-recovery.dita">Health-Check-Driven Recovery</xref>,
+        <xref href="../observability/c-p-single-channel-alert.dita">Single-Channel Alert
+          Aggregation</xref>, and
+        <xref href="../incident/c-p-ai-assisted-triage.dita">AI-Assisted Triage</xref>
+        patterns.</p>
+    </section>
+
+    <section id="principle-security-by-isolation">
+      <title>Principle 5: Security by Isolation</title>
+      <p>Secrets, credentials, and environment-specific configuration must never cross environment
+        boundaries. A production database password must never appear in a development environment.
+        A sandbox payment API key must never reach a production request. Isolation is the
+        implementation of least-privilege at the environment level.</p>
+      <p>For a solo operator, this principle also covers AI tool use: never paste production
+        credentials or personally identifiable information into an AI assistant prompt. The AI
+        collaboration model in this library assumes the operator uses environment-specific dummy
+        values or sanitized configuration when seeking AI assistance.</p>
+      <p>This principle directly motivates the
+        <xref href="../infrastructure/c-p-secrets-per-environment.dita">Secrets Per Environment</xref>
+        and <xref href="../integration/c-p-credential-isolation.dita">Credential Isolation</xref>
+        patterns.</p>
+    </section>
+
+    <section id="principles-relationship-diagram">
+      <title>Principles Relationship</title>
+      <image href="../../../diagrams/png/d-principles-overview.png"
+        alt="Diagram showing how the five governing principles map to the six pattern layers"/>
+      <p>The diagram shows how each principle reinforces a pattern layer. Principles 1 and 4
+        (Automate or Document; Fail Fast, Recover Fast) are operational and span the CI/CD,
+        Reliability, and Incident-Response layers. Principles 2 and 3 (Managed Over Self-Hosted;
+        Version-Control Everything) are architectural and anchor the Infrastructure layer.
+        Principle 5 (Security by Isolation) applies horizontally across every layer.</p>
+    </section>
+
+  </conbody>
+
+  <related-links>
+    <link href="c-pattern-library-overview.dita">
+      <linktext>Pattern Library Overview</linktext>
+    </link>
+    <link href="../../grammar/c-grammar-overview.dita">
+      <linktext>Pattern Grammar Overview</linktext>
+    </link>
+  </related-links>
+
+</concept>

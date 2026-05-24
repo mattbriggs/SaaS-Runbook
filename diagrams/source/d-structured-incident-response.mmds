@@ -1,0 +1,35 @@
+flowchart TD
+    subgraph Phase1["Phase 1: Detect  (target: < 5 min for P1)"]
+        D1[Alert fires in #ops-alerts\nor user reports issue]
+        D2[Operator confirms:\nis this a real incident?]
+        D3[Open GitHub incident issue\nfrom template\nassign severity P1–P3]
+        D1 --> D2 --> D3
+    end
+
+    subgraph Phase2["Phase 2: Triage  (target: < 15 min for P1)"]
+        T1[Identify affected component\nand failure mode]
+        T2[Use AI-Assisted Triage\nif root cause not obvious]
+        T3[Determine blast radius:\nhow many users affected?]
+        T1 --> T2 --> T3
+    end
+
+    subgraph Phase3["Phase 3: Mitigate  (target: < 30 min for P1)"]
+        M1[Apply fastest available\nmitigation:\nrollback / feature flag /\nscale up / restart]
+        M2[Verify mitigation:\nhealth check 200\nerror rate drops]
+        M3[Notify affected users\nif mitigation incomplete]
+        M1 --> M2 --> M3
+    end
+
+    subgraph Phase4["Phase 4: Resolve  (target: within 24 hr)"]
+        R1[Identify and fix\nroot cause]
+        R2[Deploy fix through\nnormal pipeline]
+        R3[Post-incident update:\nrunbook + alert thresholds]
+        R1 --> R2 --> R3
+    end
+
+    Phase1 --> Phase2 --> Phase3 --> Phase4
+
+    style Phase1 fill:#3a0a0a,color:#fff
+    style Phase2 fill:#3a2a00,color:#fff
+    style Phase3 fill:#2a3a00,color:#fff
+    style Phase4 fill:#003a2a,color:#fff

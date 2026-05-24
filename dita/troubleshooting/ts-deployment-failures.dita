@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE troubleshooting PUBLIC "-//OASIS//DTD DITA Troubleshooting//EN" "troubleshooting.dtd">
+<troubleshooting id="ts-deployment-failures" outputclass="troubleshooting">
+  <title>Deployment Failures</title>
+  <shortdesc>Diagnose and resolve failures in the five-stage GitHub Actions deployment
+    pipeline for the FastAPI / Astro / PostgreSQL / Neo4j stack.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="procedure"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <troublebody>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Test Stage Fails</title>
+      <p>The test job in the CI pipeline fails with pytest errors or Docker Compose
+        startup failures.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>Common causes: a new dependency added to <codeph>requirements.txt</codeph>
+          without updating the lockfile; a Docker Compose health check timeout that
+          is too short for the CI runner's available resources; or a test that passes
+          locally but fails in CI because of a missing environment variable.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Read the failed step output in the GitHub Actions log. Identify
+              whether the failure is in Docker Compose startup or in pytest.</cmd>
+          </step>
+          <step>
+            <cmd>If Docker Compose fails: check that all service health checks pass
+              locally with <codeph>docker compose up --build</codeph>. Increase the
+              health check <codeph>retries</codeph> count in
+              <codeph>docker-compose.yml</codeph> from 5 to 10 for CI environments
+              that start services slowly.</cmd>
+          </step>
+          <step>
+            <cmd>If pytest fails: run the failing test locally in a clean environment.
+              Check for missing environment variables by comparing the CI workflow
+              <codeph>env:</codeph> section to the test's requirements.</cmd>
+          </step>
+          <step>
+            <cmd>For dependency issues: regenerate <codeph>requirements.txt</codeph>
+              with <codeph>uv pip compile pyproject.toml -o requirements.txt</codeph>
+              and commit the updated file.</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Build Stage Fails — Docker Layer Cache Miss</title>
+      <p>The build stage succeeds but takes much longer than expected (over 10 minutes),
+        indicating GHA layer cache is not being hit.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>The GitHub Actions cache key for Docker layers has changed, typically because
+          <codeph>requirements.txt</codeph> was modified. This is expected behavior
+          after dependency updates. However, if the cache miss is unexpected, the
+          GHA cache quota (10 GB per repository) may be full, evicting recent
+          cache entries.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Check the GitHub Actions cache usage: Settings → Actions → Caches.
+              If usage is near the 10 GB limit, delete stale cache entries.</cmd>
+          </step>
+          <step>
+            <cmd>Confirm the <codeph>docker/build-push-action</codeph> step has
+              both <codeph>cache-from: type=gha</codeph> and
+              <codeph>cache-to: type=gha,mode=max</codeph> configured.</cmd>
+          </step>
+          <step>
+            <cmd>Verify the Dockerfile is structured with the
+              <codeph>COPY requirements.txt</codeph> and
+              <codeph>RUN pip install</codeph> steps before
+              <codeph>COPY ./app</codeph>. If the order is reversed, every code
+              change invalidates the dependency cache.</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Migrate Stage Fails — Alembic Error</title>
+      <p>The migrate stage fails with an Alembic error such as
+        <codeph>alembic.util.exc.CommandError</codeph> or a PostgreSQL error.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>Common causes: (1) the migration contains a non-idempotent DDL statement
+          that errors when run against a database that already has the object;
+          (2) a previous migration was partially applied and left the
+          <codeph>alembic_version</codeph> table in an inconsistent state;
+          (3) the database connection string is incorrect in the production
+          environment secrets.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Read the full Alembic error message from the GitHub Actions log.
+              Note the migration version number and the SQL statement that
+              failed.</cmd>
+          </step>
+          <step>
+            <cmd>Check the current migration version in the production database:
+              <codeblock xml:space="preserve">psql "$DATABASE_URL" -c "SELECT * FROM alembic_version;"</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>If the migration is partially applied (the version table shows
+              the current version but the schema is incomplete), manually complete
+              the migration using <codeph>psql</codeph>, then update the version
+              table manually. This is the only scenario that requires manual database
+              intervention.</cmd>
+          </step>
+          <step>
+            <cmd>If the error is a duplicate object error (<codeph>already exists</codeph>),
+              add <codeph>if_not_exists=True</codeph> to the Alembic
+              <codeph>op.create_table</codeph> or <codeph>op.add_column</codeph>
+              call per the
+              <xref href="../patterns/cicd/c-p-idempotent-migration.dita">Idempotent
+                Migration</xref> pattern. Re-run the pipeline.</cmd>
+          </step>
+          <step>
+            <cmd>Always take a manual backup before any manual database intervention:
+              <codeblock xml:space="preserve">pg_dump -Fc "$DATABASE_URL" -f /tmp/pre-fix-backup.dump</codeblock>
+            </cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Deploy Stage Fails — Image Pull Error</title>
+      <p>The deploy stage fails with an image pull error such as
+        <codeph>manifest unknown</codeph> or
+        <codeph>unauthorized: authentication required</codeph>.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>The deployment host cannot pull the image from GHCR. Causes: (1) the image
+          was not pushed successfully in the build stage; (2) the deployment host's
+          GHCR credentials have expired; (3) the image tag used in the deploy stage
+          does not match the tag pushed in the build stage.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Verify the image exists in GHCR: navigate to the repository →
+              Packages and confirm the image with the expected SHA tag is present.</cmd>
+          </step>
+          <step>
+            <cmd>If the image is missing, the build stage failed silently. Check the
+              build stage logs for push errors. Re-run the build stage.</cmd>
+          </step>
+          <step>
+            <cmd>If the image exists but the pull fails, regenerate the GHCR access
+              token used by the deployment host. For Fly.io:
+              <codeph>fly secrets set GHCR_TOKEN=$(gh auth token)</codeph>.</cmd>
+          </step>
+          <step>
+            <cmd>Verify the image tag passed from the build stage to the deploy stage
+              uses the same <codeph>${{ github.sha }}</codeph> expression in both
+              workflow jobs.</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+    <!-- ============================================================ -->
+    <condition>
+      <title>Smoke Test Fails After Deploy</title>
+      <p>The smoke test stage fails: the health endpoint returns a non-200 status or
+        times out after 90 seconds.</p>
+    </condition>
+    <troubleSolution>
+      <cause>
+        <p>The new application version is unhealthy. Common causes: (1) a startup
+          crash due to a missing environment variable; (2) a database connection failure
+          (the readiness check fails because the database is unreachable); (3) a code
+          error introduced in the new version that crashes the process on startup.</p>
+      </cause>
+      <remedy>
+        <steps>
+          <step>
+            <cmd>Immediately trigger the rollback workflow to restore the previous
+              version while investigating.</cmd>
+          </step>
+          <step>
+            <cmd>Check the application logs from the new container instance:
+              <codeblock xml:space="preserve">fly logs --app your-app-production | head -100</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>Look for startup errors: missing environment variable references
+              (<codeph>ValidationError</codeph> from pydantic-settings), database
+              connection refusals (<codeph>could not connect to server</codeph>),
+              or Python import errors (<codeph>ModuleNotFoundError</codeph>).</cmd>
+          </step>
+          <step>
+            <cmd>If a missing environment variable is the cause, add it to the
+              GitHub Environment secrets and redeploy.</cmd>
+          </step>
+          <step>
+            <cmd>If a database connection failure is the cause, verify the database
+              is reachable from the deployment host's network:
+              <codeblock xml:space="preserve">fly ssh console --app your-app-production -C \
+  "python3 -c \"import asyncpg; import asyncio; asyncio.run(asyncpg.connect(os.environ['DATABASE_URL']))\""</codeblock>
+            </cmd>
+          </step>
+          <step>
+            <cmd>After identifying and fixing the root cause on the feature branch,
+              promote the fix through the standard pipeline.</cmd>
+          </step>
+        </steps>
+      </remedy>
+    </troubleSolution>
+
+  </troublebody>
+
+  <related-links>
+    <link href="../patterns/cicd/c-p-zero-touch-deployment.dita">
+      <linktext>Zero-Touch Deployment</linktext>
+    </link>
+    <link href="../patterns/cicd/c-p-idempotent-migration.dita">
+      <linktext>Idempotent Migration</linktext>
+    </link>
+    <link href="../playbook/t-pb-incident-response.dita">
+      <linktext>Incident Response Playbook</linktext>
+    </link>
+  </related-links>
+
+</troubleshooting>

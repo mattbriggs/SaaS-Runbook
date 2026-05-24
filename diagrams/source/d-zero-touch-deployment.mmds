@@ -1,0 +1,26 @@
+flowchart TD
+    Push([git push to main]) --> Test
+
+    subgraph Pipeline["GitHub Actions Pipeline"]
+        Test[Stage 1: Test\npytest + docker compose\nall services healthy] --> Build
+        Build[Stage 2: Build\ndocker build --push\nghcr.io/org/app:sha] --> Migrate
+        Migrate[Stage 3: Migrate\nalembic upgrade head\nagainst production DB] --> Deploy
+        Deploy[Stage 4: Deploy\nfly deploy / kubectl apply\nwaits for health check] --> Smoke
+        Smoke[Stage 5: Smoke\ncurl /health/ready\nretry 18x × 5s = 90s]
+    end
+
+    Smoke -->|HTTP 200| Done([Deploy complete\nsha recorded to S3])
+    Smoke -->|Non-200 after 90s| Rollback
+
+    subgraph RollbackFlow["Rollback Workflow"]
+        Rollback[Trigger rollback] --> GetPrev[Read previous\nsha from S3]
+        GetPrev --> Redeploy[fly deploy --image\nghcr.io/org/app:prev-sha]
+        Redeploy --> Notify[Post failure to\n#ops-alerts]
+    end
+
+    Test -->|test failure| Fail([Pipeline stopped\nno production change])
+    Migrate -->|migration error| Fail
+
+    style Done fill:#2d6a4f,color:#fff
+    style Fail fill:#6d3a2a,color:#fff
+    style Rollback fill:#7a4a00,color:#fff

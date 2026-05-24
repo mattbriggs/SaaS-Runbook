@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE task PUBLIC "-//OASIS//DTD DITA General Task//EN" "generalTask.dtd">
+<task id="pb-integration-onboarding" outputclass="procedure">
+  <title>Integration Onboarding Playbook</title>
+  <shortdesc>Onboard a new third-party API integration (payment processor, OAuth provider,
+    or similar service) securely and with full environment isolation, applying the
+    Integration Onboarding pattern sequence.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="procedure"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+      <othermeta name="pattern-sequences" content="Integration Onboarding Sequence"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <taskbody>
+
+    <prereq>
+      <p>Before onboarding a new integration:</p>
+      <ul>
+        <li>The third-party service has separate sandbox/test and production API keys.
+          Confirm this before starting.</li>
+        <li>The GitHub Environments (dev, preview, production) are configured per the
+          Secrets Per Environment pattern.</li>
+        <li>A feature branch has been created for the integration work.</li>
+        <li>The Preview Environment Gate is in place for testing the integration in
+          a production-like environment.</li>
+      </ul>
+    </prereq>
+
+    <context>
+      <p>This playbook applies the Integration Onboarding pattern sequence:
+        Credential Isolation → Webhook Signature Verification → Payment API Idempotency
+        → Preview Environment Gate. Always implement credential isolation before
+        writing any integration code. Never write integration code against production
+        credentials.</p>
+    </context>
+
+    <steps>
+      <stepsection>Phase 1: Credential Isolation</stepsection>
+      <step>
+        <cmd>Obtain separate API credentials for each environment from the third-party
+          service's developer portal.</cmd>
+        <info>For Stripe: activate Test Mode and collect the test Publishable Key and
+          Secret Key. These begin with <codeph>pk_test_</codeph> and
+          <codeph>sk_test_</codeph>. Collect the Live keys separately and store them
+          only in the production GitHub Environment.</info>
+      </step>
+      <step>
+        <cmd>Add the credentials to each GitHub Environment using the same secret
+          name across environments. Example: <codeph>STRIPE_SECRET_KEY</codeph> in
+          dev, preview, and production environments—each with a different value.</cmd>
+      </step>
+      <step>
+        <cmd>Add the startup guard to the FastAPI application to prevent live credentials
+          in non-production environments.</cmd>
+        <info>
+          <codeblock xml:space="preserve">@app.on_event("startup")
+async def verify_credentials():
+    if settings.environment != "production":
+        if settings.stripe_secret_key.startswith("sk_live_"):
+            raise RuntimeError("Live Stripe key in non-production environment")</codeblock>
+        </info>
+      </step>
+      <step>
+        <cmd>Update the credential inventory document at
+          <codeph>runbook/credential-inventory.md</codeph> with the new
+          integration.</cmd>
+      </step>
+
+      <stepsection>Phase 2: Application Integration (feature branch)</stepsection>
+      <step>
+        <cmd>Add the third-party SDK to <codeph>requirements.txt</codeph> and
+          install it. Example: <codeph>uv add stripe</codeph>.</cmd>
+      </step>
+      <step>
+        <cmd>Add the API key setting to the Pydantic Settings model and load it
+          from the environment variable.</cmd>
+      </step>
+      <step>
+        <cmd>Implement the integration service module. For payment integrations,
+          implement the idempotency key pattern from the outset:
+          <xref href="../patterns/integration/c-p-payment-api-idempotency.dita">Payment
+            API Idempotency</xref>.</cmd>
+      </step>
+      <step>
+        <cmd>Write unit tests for the integration service using a mock of the
+          third-party SDK. Do not make real API calls in unit tests.</cmd>
+      </step>
+
+      <stepsection>Phase 3: Webhook Handler (if applicable)</stepsection>
+      <step>
+        <cmd>Obtain the webhook signing secret from the third-party developer portal.
+          For Stripe: Dashboard → Developers → Webhooks → Add endpoint → Signing
+          secret. Store it in all three GitHub Environments as
+          <codeph>STRIPE_WEBHOOK_SECRET</codeph>.</cmd>
+      </step>
+      <step>
+        <cmd>Implement the webhook endpoint following the
+          <xref href="../patterns/integration/c-p-webhook-signature-verification.dita">
+            Webhook Signature Verification</xref> pattern. Verify the signature
+          before processing any event.</cmd>
+      </step>
+      <step>
+        <cmd>Make each webhook event handler idempotent. Query the database for the
+          event ID before processing. Example:
+          <codeblock xml:space="preserve">existing = await db.get(PaymentEvent, event.id)
+if existing:
+    return {"status": "already_processed"}
+await db.create(PaymentEvent(id=event.id, ...))
+await handle_payment(event.data.object)</codeblock></cmd>
+      </step>
+      <step>
+        <cmd>Write integration tests for the webhook handler using the provider's
+          test events or a mock signature.</cmd>
+      </step>
+
+      <stepsection>Phase 4: Preview Environment Validation</stepsection>
+      <step>
+        <cmd>Open a pull request from the feature branch to the dev branch. Verify
+          the PR preview deployment includes the new integration.</cmd>
+      </step>
+      <step>
+        <cmd>In the preview environment, test the integration end-to-end using the
+          provider's sandbox/test mode.</cmd>
+        <info>For Stripe: use Stripe's test card numbers (<codeph>4242 4242 4242 4242</codeph>)
+          to simulate successful and failed payments in the preview environment.
+          Verify the webhook handler receives and processes the events correctly.</info>
+      </step>
+      <step>
+        <cmd>Verify that the startup guard prevents the live key from being used in
+          the preview environment. Check the application logs for the guard
+          message.</cmd>
+      </step>
+      <step>
+        <cmd>Add Datadog alerts for the integration's key metrics: payment failure
+          rate, webhook processing failures, API error rate.</cmd>
+      </step>
+
+      <stepsection>Phase 5: Production Promotion</stepsection>
+      <step>
+        <cmd>Promote the integration through the standard promotion path:
+          feature → dev → preview → main.</cmd>
+      </step>
+      <step>
+        <cmd>After the production deploy, verify the integration is using the live
+          credentials by checking the application logs: the startup guard should
+          log a confirmation that live keys are being used in production.</cmd>
+      </step>
+      <step>
+        <cmd>Perform a smoke test of the integration in production using a real
+          transaction (for example, a $0.50 test charge to your own card). Verify
+          the payment appears in the Stripe dashboard and the webhook is
+          processed.</cmd>
+      </step>
+      <step>
+        <cmd>Issue a refund for the smoke test transaction immediately.</cmd>
+      </step>
+    </steps>
+
+    <result>
+      <p>The integration is live in production with separate credentials per environment,
+        verified webhook signatures, idempotent payment flows, and monitoring alerts.
+        The credential inventory is updated.</p>
+    </result>
+
+    <postreq>
+      <p>After completing integration onboarding:</p>
+      <ul>
+        <li>Add the integration to the quarterly credential rotation schedule in the
+          credential inventory document.</li>
+        <li>Document any integration-specific troubleshooting steps in the relevant
+          troubleshooting topic.</li>
+        <li>Set up a recurring test of the integration (for example, a monthly
+          smoke test transaction) to confirm the integration remains functional
+          as the provider's API evolves.</li>
+      </ul>
+    </postreq>
+
+  </taskbody>
+
+  <related-links>
+    <link href="../patterns/integration/c-p-credential-isolation.dita">
+      <linktext>Credential Isolation</linktext>
+    </link>
+    <link href="../patterns/integration/c-p-payment-api-idempotency.dita">
+      <linktext>Payment API Idempotency</linktext>
+    </link>
+    <link href="../patterns/integration/c-p-webhook-signature-verification.dita">
+      <linktext>Webhook Signature Verification</linktext>
+    </link>
+  </related-links>
+
+</task>

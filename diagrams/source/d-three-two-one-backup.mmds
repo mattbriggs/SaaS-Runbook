@@ -1,0 +1,26 @@
+flowchart TD
+    Live[(Live PostgreSQL\nCopy 0 — not a backup\nRDS production instance)]
+
+    subgraph Copy1["Copy 1 — Primary Backup"]
+        S3Primary[S3 bucket\nus-east-1\npostgres-YYYY-MM-DD.dump\nStandard storage class\n90-day retention]
+    end
+
+    subgraph Copy2["Copy 2 — S3 Cross-Region Replica"]
+        S3Replica[S3 bucket\nus-west-2\nAuto-replicated by CRR\nSame retention policy]
+    end
+
+    subgraph Copy3["Copy 3 — Cloudflare R2\n(different provider)"]
+        R2[Cloudflare R2\naws s3 cp with\n--endpoint-url\nProvider-independent copy]
+    end
+
+    Live -->|pg_dump daily\nGitHub Actions workflow| S3Primary
+    S3Primary -->|S3 Cross-Region\nReplication rule\nTerraform-managed| S3Replica
+    S3Primary -->|aws s3 cp\n--endpoint-url R2_URL\nsame workflow| R2
+
+    S3Primary --> Sentinel[Sentinel JSON\nlast_backup timestamp]
+    Sentinel --> Monitor[Datadog check\nalerts if stale]
+
+    style Copy1 fill:#1e3a5f,color:#fff
+    style Copy2 fill:#1e2a5f,color:#fff
+    style Copy3 fill:#2d1e5f,color:#fff
+    style Live fill:#3a1e1e,color:#fff

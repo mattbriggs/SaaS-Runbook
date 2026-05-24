@@ -1,0 +1,26 @@
+sequenceDiagram
+    participant Client
+    participant App as FastAPI /checkout
+    participant DB as PostgreSQL
+    participant Stripe
+
+    Client->>App: POST /checkout {order_id}
+    App->>DB: SELECT idempotency_key\nWHERE order_id = X
+
+    alt First attempt: no key stored
+        DB-->>App: NULL
+        App->>App: generate key =\n"order-{id}-{timestamp}"
+        App->>DB: INSERT order\nidempotency_key = key
+        App->>Stripe: PaymentIntent.create(\namount, currency,\nidempotency_key=key)
+        Stripe-->>App: PaymentIntent{id, status}
+        App->>DB: UPDATE order\npayment_intent_id = pi_xxx\nstatus = pending
+        App-->>Client: 200 {payment_intent_client_secret}
+    else Retry: key already stored (network retry)
+        DB-->>App: key = "order-{id}-{timestamp}"
+        App->>Stripe: PaymentIntent.create(\nidempotency_key=SAME key)
+        Note over Stripe: Stripe returns existing\nPaymentIntent — no duplicate charge
+        Stripe-->>App: PaymentIntent{id, status} (same)
+        App-->>Client: 200 {same client_secret}
+    end
+
+    Note over DB,Stripe: Idempotency key = deterministic hash\nof order ID + creation timestamp\nNOT a random UUID — must be reproducible

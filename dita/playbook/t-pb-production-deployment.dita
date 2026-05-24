@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE task PUBLIC "-//OASIS//DTD DITA General Task//EN" "generalTask.dtd">
+<task id="pb-production-deployment" outputclass="procedure">
+  <title>Production Deployment Playbook</title>
+  <shortdesc>Deploy a code change to the production environment via the automated
+    pipeline, with procedures for monitoring the deploy, rolling back on failure,
+    and performing an emergency manual deploy when the pipeline is unavailable.</shortdesc>
+
+  <prolog>
+    <metadata>
+      <othermeta name="information-type" content="procedure"/>
+      <othermeta name="audience" content="solo-developer, operator"/>
+      <othermeta name="pattern-sequences" content="Deployment Sequence"/>
+    </metadata>
+    <critdates><created date="2026-05-23"/></critdates>
+  </prolog>
+
+  <taskbody>
+
+    <prereq>
+      <p>Before performing a production deployment:</p>
+      <ul>
+        <li>The change is merged to the <codeph>preview</codeph> branch and has been
+          verified in the preview environment (see
+          <xref href="../patterns/cicd/c-p-preview-environment-gate.dita">Preview
+            Environment Gate</xref>).</li>
+        <li>All CI checks pass on the <codeph>preview</codeph> branch.</li>
+        <li>A recent backup exists. Verify by checking the sentinel file:
+          <codeph>aws s3 cp s3://BACKUP_BUCKET/sentinel/postgres-prod.json -</codeph>.
+          The <codeph>last_backup</codeph> timestamp must be within the defined RPO.</li>
+        <li>The <codeph>#ops-alerts</codeph> channel shows no active production
+          incidents.</li>
+      </ul>
+    </prereq>
+
+    <context>
+      <p>Production deployments follow the
+        <xref href="../patterns/cicd/c-p-zero-touch-deployment.dita">Zero-Touch
+          Deployment</xref> pattern. The five-stage pipeline (test, build, migrate,
+        deploy, smoke test) runs automatically on merge to <codeph>main</codeph>.
+        The operator's role is to initiate the promotion, monitor the pipeline, and
+        act quickly if the smoke test fails.</p>
+    </context>
+
+    <steps>
+      <stepsection>Routine Automated Deploy</stepsection>
+      <step>
+        <cmd>Create the promotion pull request from <codeph>preview</codeph> to
+          <codeph>main</codeph>.</cmd>
+        <info>Use the commit title format:
+          <codeph>chore: promote preview to main [YYYY-MM-DD]</codeph>. Include a
+          brief description of the changes being promoted.</info>
+      </step>
+      <step>
+        <cmd>Review the pull request diff. Confirm no unintended changes are
+          included.</cmd>
+      </step>
+      <step>
+        <cmd>Merge the pull request. The production deploy pipeline starts
+          automatically.</cmd>
+        <info>The GitHub Environment review gate will prompt for your approval.
+          Approve it. Confirm the <codeph>environment: production</codeph> label
+          is shown on the deploy job.</info>
+      </step>
+      <step>
+        <cmd>Monitor the pipeline in GitHub Actions. Watch for the five stages:
+          Test → Build → Migrate → Deploy → Smoke Test.</cmd>
+        <info>Typical pipeline duration: 5–12 minutes. The migrate stage is the
+          highest-risk stage for a database schema change. Monitor it for
+          errors.</info>
+      </step>
+      <step>
+        <cmd>After the smoke test passes, monitor <codeph>#ops-alerts</codeph> for
+          15 minutes.</cmd>
+        <info>The smoke test confirms the health endpoint is reachable. It does not
+          confirm all user flows. Monitor the error rate in Datadog and the Sentry
+          error stream for any new issues triggered by the deployment.</info>
+      </step>
+      <step>
+        <cmd>If all clear after 15 minutes, mark the deployment complete. Update
+          the relevant GitHub issue or PR comment with the production deploy
+          status.</cmd>
+      </step>
+
+      <stepsection>Rollback Procedure</stepsection>
+      <step>
+        <cmd>If the smoke test fails or <codeph>#ops-alerts</codeph> shows a new
+          critical error after deploy, trigger the rollback workflow immediately.</cmd>
+        <info>In GitHub Actions, navigate to the repository → Actions →
+          Rollback workflow → Run workflow. The rollback workflow re-deploys the
+          previous image tag stored in S3.</info>
+      </step>
+      <step>
+        <cmd>Monitor the rollback pipeline. Confirm the smoke test passes on the
+          rolled-back version.</cmd>
+      </step>
+      <step>
+        <cmd>Open a GitHub incident issue. Record: deployment commit SHA, failure
+          symptom, rollback time. Follow the
+          <xref href="t-pb-incident-response.dita">Incident Response Playbook</xref>
+          for root cause investigation.</cmd>
+      </step>
+      <step>
+        <cmd>After the root cause is fixed in a new branch, repeat the full
+          promotion path: feature → dev → preview → main.</cmd>
+      </step>
+
+      <stepsection>Emergency Manual Deploy (pipeline unavailable)</stepsection>
+      <step>
+        <cmd>If GitHub Actions is unavailable, perform a manual deploy using the
+          CLI of the hosting platform (Fly.io, ECS, etc.).</cmd>
+        <info>For Fly.io:
+          <codeblock xml:space="preserve">fly deploy --image ghcr.io/YOUR_ORG/YOUR_APP:COMMIT_SHA \
+  --app your-app-production \
+  --env DATABASE_URL="$(gh secret get DATABASE_URL -e production)"</codeblock>
+          For ECS:
+          <codeblock xml:space="preserve">aws ecs update-service --cluster prod \
+  --service api \
+  --force-new-deployment \
+  --task-definition $(aws ecs describe-task-definition \
+    --task-definition api-prod \
+    --query 'taskDefinition.taskDefinitionArn' --output text)</codeblock></info>
+      </step>
+      <step>
+        <cmd>Run the database migration manually before deploying the new image.</cmd>
+        <info>
+          <codeblock xml:space="preserve">docker run --rm \
+  -e DATABASE_URL="$DATABASE_URL" \
+  ghcr.io/YOUR_ORG/YOUR_APP:COMMIT_SHA \
+  alembic upgrade head</codeblock>
+        </info>
+      </step>
+      <step>
+        <cmd>After the manual deploy, verify the health endpoint returns HTTP 200.
+          Record the manual deploy action in the incident record.</cmd>
+      </step>
+    </steps>
+
+    <result>
+      <p>The production service is running the new code version and the health endpoint
+        returns HTTP 200. Monitoring shows normal error rates and latency. The deployment
+        is complete and auditable via the GitHub Actions run or manual deploy
+        record.</p>
+    </result>
+
+    <postreq>
+      <p>After a successful deployment:</p>
+      <ul>
+        <li>Tag the production commit if this release introduces a customer-visible
+          feature or breaking change: <codeph>git tag -a v1.x.0 -m "Release
+            description" &amp;&amp; git push origin v1.x.0</codeph>.</li>
+        <li>If this deployment included a database migration, verify the migration
+          was applied correctly in production:
+          <codeph>alembic current</codeph> against the production database.</li>
+        <li>After a rollback, investigate and fix the root cause before the next
+          promotion attempt.</li>
+      </ul>
+    </postreq>
+
+  </taskbody>
+
+  <related-links>
+    <link href="../patterns/cicd/c-p-zero-touch-deployment.dita">
+      <linktext>Zero-Touch Deployment</linktext>
+    </link>
+    <link href="../patterns/cicd/c-p-branch-per-environment.dita">
+      <linktext>Branch Per Environment</linktext>
+    </link>
+    <link href="t-pb-incident-response.dita">
+      <linktext>Incident Response Playbook</linktext>
+    </link>
+  </related-links>
+
+</task>
